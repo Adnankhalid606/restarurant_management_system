@@ -85,13 +85,13 @@ if (!function_exists('render_pagination_bar')) {
         $window_start = max(1, $page - 2);
         $window_end = min($total_pages, $page + 2);
         ?>
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-top">
-            <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-top rb-surface">
+            <div class="d-flex flex-wrap align-items-center gap-3 small rb-text-muted rb-tabular">
                 <span>
                     <?php if ($total_records > 0) { ?>
-                        Showing <strong class="text-dark"><?php echo $start; ?>&ndash;<?php echo $end; ?></strong> of <strong class="text-dark"><?php echo $total_records; ?></strong>
+                        Showing <strong class="rb-text-primary"><?php echo $start; ?>&ndash;<?php echo $end; ?></strong> of <strong class="rb-text-primary"><?php echo $total_records; ?></strong>
                     <?php } else { ?>
-                        Showing <strong class="text-dark">0</strong> of <strong class="text-dark">0</strong>
+                        Showing <strong class="rb-text-primary">0</strong> of <strong class="rb-text-primary">0</strong>
                     <?php } ?>
                 </span>
 

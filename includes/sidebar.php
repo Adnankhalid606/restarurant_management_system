@@ -54,10 +54,10 @@ function isItemActive($key, $script_name, $active_menu) {
 }
 ?>
 
-<aside class="app-sidebar" id="appSidebar">
+<aside class="app-sidebar" id="appSidebar" aria-label="Main Navigation">
     <a href="<?php echo $base_path; ?>index.php" class="sidebar-brand">
         <i class="bi bi-shop"></i>
-        <span>RestoBar POS</span>
+        <span class="sidebar-brand-text">RestoBar POS</span>
     </a>
 
     <div class="sidebar-nav">
@@ -210,10 +210,10 @@ function isItemActive($key, $script_name, $active_menu) {
     </div>
 
     <!-- User Profile Footer -->
-    <div class="sidebar-user d-flex justify-content-between">
+    <div class="sidebar-user d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center">
-            <i class="bi bi-person-circle fs-4 me-2 text-info"></i>
-            <div>
+            <i class="bi bi-person-circle fs-4 me-2 text-warning sidebar-user-avatar"></i>
+            <div class="sidebar-user-info">
                 <div class="fw-semibold text-white text-truncate" style="max-width: 120px;">
                     <?php echo htmlspecialchars($user_name, ENT_QUOTES, 'UTF-8'); ?>
                 </div>
@@ -224,7 +224,7 @@ function isItemActive($key, $script_name, $active_menu) {
         </div>
         <form method="POST" action="<?php echo $base_path; ?>auth/logout.php" class="d-inline m-0 p-0">
             <?php echo csrf_field(); ?>
-            <button type="submit" class="btn btn-sm btn-outline-light border-0 p-1" title="Sign Out">
+            <button type="submit" class="btn btn-sm btn-outline-light border-0 p-1" title="Sign Out" aria-label="Sign Out">
                 <i class="bi bi-box-arrow-right fs-5"></i>
             </button>
         </form>

@@ -27,6 +27,9 @@ if ($role === 'admin') {
         <button class="topbar-toggle" id="sidebarToggle" type="button" aria-label="Toggle Sidebar">
             <i class="bi bi-list fs-5"></i>
         </button>
+        <button class="topbar-collapse-btn d-none d-lg-inline-flex" id="sidebarCollapseBtn" type="button" aria-label="Collapse navigation rail" aria-expanded="true" title="Toggle compact sidebar">
+            <i class="bi bi-layout-sidebar-inset"></i>
+        </button>
 
         <div>
             <h1 class="topbar-title">
@@ -57,29 +60,20 @@ if ($role === 'admin') {
             </span>
         </button>
 
-        <!-- Live Shift Date Badge -->
-        <span class="badge bg-light text-secondary border d-none d-md-inline-flex align-items-center gap-1 py-2 px-3">
+        <!-- Live Shift Date Pill -->
+        <span class="rb-pill d-none d-md-inline-flex">
             <i class="bi bi-calendar3"></i>
             <span><?php echo formatDate('now'); ?></span>
         </span>
 
         <!-- Staff Identity & Role -->
         <div class="d-flex align-items-center gap-2">
-            <span class="fw-semibold text-dark d-none d-sm-inline">
+            <span class="fw-semibold rb-text-primary d-none d-sm-inline">
                 <?php echo htmlspecialchars($user_name, ENT_QUOTES, 'UTF-8'); ?>
             </span>
             <span class="badge border <?php echo $role_badge_class; ?> text-capitalize px-2 py-1">
                 <?php echo htmlspecialchars($role, ENT_QUOTES, 'UTF-8'); ?>
             </span>
         </div>
-
-        <!-- Quick Logout Action -->
-        <form method="POST" action="<?php echo $base_path; ?>auth/logout.php" class="d-inline m-0 p-0">
-            <?php echo csrf_field(); ?>
-            <button type="submit" class="btn btn-sm btn-outline-secondary ms-1 d-flex align-items-center gap-1" title="Sign Out">
-                <i class="bi bi-box-arrow-right"></i>
-                <span class="d-none d-lg-inline">Logout</span>
-            </button>
-        </form>
     </div>
 </header>

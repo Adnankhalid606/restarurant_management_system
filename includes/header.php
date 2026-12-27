@@ -30,6 +30,9 @@ $no_shell = $no_shell ?? false;
                 const savedTheme = localStorage.getItem('restobar_theme');
                 const theme = savedTheme ? savedTheme : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
                 document.documentElement.setAttribute('data-bs-theme', theme);
+                if (localStorage.getItem('restobar_sidebar_collapsed') === '1') {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
             } catch(e) {}
         })();
     </script>

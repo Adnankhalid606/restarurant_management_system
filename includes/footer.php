@@ -54,6 +54,25 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // Desktop Collapsible Sidebar Rail
+    const collapseBtn = document.getElementById('sidebarCollapseBtn');
+    if (collapseBtn) {
+        const syncCollapseUI = function() {
+            const isCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+            collapseBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+            collapseBtn.setAttribute('title', isCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
+        };
+        syncCollapseUI();
+        collapseBtn.addEventListener('click', function() {
+            document.documentElement.classList.toggle('sidebar-collapsed');
+            const isCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
+            syncCollapseUI();
+            try {
+                localStorage.setItem('restobar_sidebar_collapsed', isCollapsed ? '1' : '0');
+            } catch(err) {}
+        });
+    }
+
     // Accessible Theme Controller
     const themeBtn = document.getElementById('themeToggleBtn');
     function updateThemeToggleUI(theme) {
