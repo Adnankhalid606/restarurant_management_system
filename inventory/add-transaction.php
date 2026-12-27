@@ -13,6 +13,7 @@ $materials = mysqli_query(
 );
 
 $error = "";
+$all_reasons = get_inventory_adjustment_reasons();
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
@@ -22,119 +23,45 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $raw_material_id = isset($_POST["raw_material_id"]) ? (int) $_POST["raw_material_id"] : 0;
     $type = trim($_POST["type"] ?? "");
+    $adjustment_reason = trim($_POST["adjustment_reason"] ?? "");
     $quantity_raw = trim($_POST["quantity"] ?? "");
     $notes = trim($_POST["notes"] ?? "");
     $acting_user_id = (int) ($_SESSION["user_id"] ?? 0);
-    $valid_types = ["purchase", "adjustment_in", "consumption", "adjustment_out"];
 
     $posted_material_id = $raw_material_id;
     $posted_type = $type;
+    $posted_reason = $adjustment_reason;
     $posted_qty = $quantity_raw;
     $posted_notes = $notes;
 
-    if ($raw_material_id <= 0) {
-        $error = "Please select a valid raw material.";
-    } elseif (!in_array($type, $valid_types, true)) {
-        $error = "Invalid transaction type selected.";
+    $res = record_inventory_adjustment(
+        $conn,
+        $raw_material_id,
+        $type,
+        $adjustment_reason,
+        $quantity_raw,
+        $notes,
+        $acting_user_id
+    );
+
+    if ($res["success"]) {
+        header("Location: materials.php");
+        exit;
     } else {
-        // Enforce centralized UOM quantity validation
-        $uom_check = validateMaterialQuantity($conn, $raw_material_id, $quantity_raw, "Transaction quantity");
-        if (!$uom_check["valid"]) {
-            $error = $uom_check["error"];
-        } else {
-            $quantity = $uom_check["quantity"];
-
-            mysqli_begin_transaction($conn);
-
-            try {
-                // 1. Fetch and lock raw material to check stock and unit cost
-                $mat_stmt = mysqli_prepare($conn, "
-                    SELECT rm.id, rm.name, rm.unit, rm.current_stock, rm.current_unit_cost, uom.name AS uom_name, uom.symbol AS uom_symbol, uom.allow_decimal
-                    FROM raw_materials rm
-                    LEFT JOIN units_of_measure uom ON rm.unit_id = uom.id
-                    WHERE rm.id = ? 
-                    FOR UPDATE
-                ");
-                mysqli_stmt_bind_param($mat_stmt, "i", $raw_material_id);
-                mysqli_stmt_execute($mat_stmt);
-                $material = mysqli_fetch_assoc(mysqli_stmt_get_result($mat_stmt));
-
-                if (!$material) {
-                    throw new Exception("Selected raw material does not exist.");
-                }
-
-                $allow_decimal = (int) ($material["allow_decimal"] ?? 1);
-                if ($allow_decimal === 0 && floor($quantity) != $quantity) {
-                    throw new Exception("Fractional quantities are not allowed for " . $material["name"] . " (" . $material["unit"] . "). Please enter a whole number.");
-                }
-
-                $current_stock = (float) $material["current_stock"];
-                $unit_cost = (float) ($material["current_unit_cost"] ?? 0);
-                $total_cost = round($quantity * $unit_cost, 2);
-
-                // 2. For deductions, verify sufficient stock is available
-                if ($type === "consumption" || $type === "adjustment_out") {
-                    if ($quantity > $current_stock) {
-                        throw new Exception("Insufficient stock available. Current stock of " . $material["name"] . " is " . number_format($current_stock, 3) . " " . $material["unit"] . ".");
-                    }
-                }
-
-            // Map frontend type to database enum ('purchase','consumption','adjustment')
-            $db_type = ($type === "adjustment_in" || $type === "adjustment_out") ? "adjustment" : $type;
-            $default_note = ($type === "adjustment_out") ? "Manual stock deduction / spoilage" : "Manual stock adjustment";
-            $final_notes = !empty($notes) ? $notes : $default_note;
-
-            // 3. Create inventory transaction with cost snapshot, user traceability and notes
-            $sql = "INSERT INTO inventory_transactions
-                    (raw_material_id, type, quantity, unit_cost, total_cost, created_by, notes)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)";
-
-            $stmt = mysqli_prepare($conn, $sql);
-            mysqli_stmt_bind_param($stmt, "isdddss", $raw_material_id, $db_type, $quantity, $unit_cost, $total_cost, $acting_user_id, $final_notes);
-
-            if (!mysqli_stmt_execute($stmt)) {
-                throw new Exception("Failed to create inventory transaction.");
-            }
-
-            // 4. Update stock balance
-            if ($type === "purchase" || $type === "adjustment_in") {
-                $sql = "UPDATE raw_materials
-                        SET current_stock = current_stock + ?
-                        WHERE id = ?";
-            } else {
-                $sql = "UPDATE raw_materials
-                        SET current_stock = current_stock - ?
-                        WHERE id = ?";
-            }
-
-            $stmt = mysqli_prepare($conn, $sql);
-            mysqli_stmt_bind_param($stmt, "di", $quantity, $raw_material_id);
-
-            if (!mysqli_stmt_execute($stmt)) {
-                throw new Exception("Failed to update inventory stock balance.");
-            }
-
-            mysqli_commit($conn);
-
-            header("Location: materials.php");
-            exit;
-        } catch (Exception $e) {
-            mysqli_rollback($conn);
-            $error = $e->getMessage();
-        }
-        }
+        $error = $res["error"];
     }
 }
 
 $posted_notes = $posted_notes ?? "";
 
-$page_title = "Record Stock Transaction";
+$page_title = "Record Stock Adjustment";
 $active_menu = "inventory";
 
 require_once "../includes/header.php";
 
 $posted_mat = $_POST["raw_material_id"] ?? "";
-$posted_type = $_POST["type"] ?? "purchase";
+$posted_type = $_POST["type"] ?? "adjustment_out";
+$posted_reason = $_POST["adjustment_reason"] ?? "";
 $posted_qty = $_POST["quantity"] ?? "";
 ?>
 
@@ -203,27 +130,30 @@ $posted_qty = $_POST["quantity"] ?? "";
                     <!-- Transaction Type -->
                     <div class="mb-3">
                         <label for="transactionType" class="form-label pos-form-label">
-                            Transaction Direction &amp; Type <span class="text-danger">*</span>
+                            Adjustment Direction <span class="text-danger">*</span>
                         </label>
                         <select name="type" id="transactionType" class="form-select pos-form-control py-2" required>
-                            <optgroup label="Stock Inflows (+ Increase Stock)">
-                                <option value="purchase" <?php if ($posted_type === "purchase") echo "selected"; ?>>
-                                    Purchase (+ Stock Received from Supplier)
-                                </option>
-                                <option value="adjustment_in" <?php if ($posted_type === "adjustment_in") echo "selected"; ?>>
-                                    Adjustment In (+ Physical Inventory Surplus)
-                                </option>
-                            </optgroup>
-                            <optgroup label="Stock Outflows (&minus; Decrease Stock)">
-                                <option value="consumption" <?php if ($posted_type === "consumption") echo "selected"; ?>>
-                                    Consumption (&minus; Manual Kitchen Preparation)
-                                </option>
-                                <option value="adjustment_out" <?php if ($posted_type === "adjustment_out") echo "selected"; ?>>
-                                    Adjustment Out (&minus; Spoilage, Damage, Waste)
-                                </option>
-                            </optgroup>
+                            <option value="adjustment_in" <?php if ($posted_type === "adjustment_in") echo "selected"; ?>>
+                                Adjustment In (+ Stock Increase)
+                            </option>
+                            <option value="adjustment_out" <?php if ($posted_type === "adjustment_out") echo "selected"; ?>>
+                                Adjustment Out (&minus; Stock Decrease)
+                            </option>
                         </select>
-                        <div class="form-text text-muted small">Inflows increase current on-hand stock; outflows decrease it.</div>
+                        <div class="form-text text-muted small">
+                            Supplier purchases must be recorded in <a href="../purchases/create.php">Purchases</a>.
+                        </div>
+                    </div>
+
+                    <!-- Adjustment Reason / Category -->
+                    <div class="mb-3">
+                        <label for="adjustmentReason" class="form-label pos-form-label">
+                            Adjustment Reason / Category <span class="text-danger">*</span>
+                        </label>
+                        <select name="adjustment_reason" id="adjustmentReason" class="form-select pos-form-control py-2" required>
+                            <option value="">-- Select Reason --</option>
+                        </select>
+                        <div class="form-text text-muted small">Only wastage, damage, and theft/loss are classified as wastage expense in P&amp;L.</div>
                     </div>
 
                     <!-- Quantity Input -->
@@ -293,8 +223,28 @@ $posted_qty = $_POST["quantity"] ?? "";
 document.addEventListener('DOMContentLoaded', function() {
     const matSelect = document.getElementById('materialSelect');
     const typeSelect = document.getElementById('transactionType');
+    const reasonSelect = document.getElementById('adjustmentReason');
     const unitLabel = document.getElementById('unitLabel');
     const noticeText = document.getElementById('noticeText');
+
+    const reasonMap = <?php echo json_encode($all_reasons, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    const initialReason = <?php echo json_encode($posted_reason, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+
+    function populateReasons() {
+        const type = typeSelect.value;
+        const options = reasonMap[type] || {};
+        const prev = reasonSelect.value || initialReason;
+        reasonSelect.innerHTML = '<option value="">-- Select Reason --</option>';
+        Object.keys(options).forEach(function(key) {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = options[key];
+            if (key === prev) {
+                opt.selected = true;
+            }
+            reasonSelect.appendChild(opt);
+        });
+    }
 
     function updateDetails() {
         const opt = matSelect.options[matSelect.selectedIndex];
@@ -306,7 +256,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         const type = typeSelect.value;
-        if (type === 'purchase' || type === 'adjustment_in') {
+        if (type === 'adjustment_in') {
             noticeText.innerHTML = '<strong>Stock Inflow:</strong> Entered quantity will be <strong>added (+)</strong> to current stock.';
         } else {
             noticeText.innerHTML = '<strong>Stock Outflow:</strong> Entered quantity will be <strong>subtracted (&minus;)</strong> from current stock.';
@@ -314,7 +264,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     matSelect.addEventListener('change', updateDetails);
-    typeSelect.addEventListener('change', updateDetails);
+    typeSelect.addEventListener('change', function() {
+        populateReasons();
+        updateDetails();
+    });
+    populateReasons();
     updateDetails();
 });
 </script>

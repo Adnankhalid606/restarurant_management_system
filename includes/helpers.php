@@ -508,5 +508,286 @@ if (!function_exists('ensureOrderInvoice')) {
     }
 }
 
+if (!function_exists('get_inventory_adjustment_reasons')) {
+    /**
+     * Return allowed adjustment reason categories grouped by direction or for a specific direction.
+     */
+    function get_inventory_adjustment_reasons(?string $type = null): array
+    {
+        $reasons = [
+            'adjustment_in' => [
+                'count_surplus'   => 'Physical Count Surplus',
+                'return_to_stock' => 'Returned to Stock',
+                'correction'      => 'Inventory Correction',
+            ],
+            'adjustment_out' => [
+                'wastage'        => 'Wastage / Spoilage',
+                'damage'         => 'Damage / Breakage',
+                'theft_loss'     => 'Theft / Shrinkage Loss',
+                'count_shortage' => 'Physical Count Shortage',
+                'correction'     => 'Inventory Correction',
+            ],
+        ];
+
+        if ($type !== null) {
+            return $reasons[$type] ?? [];
+        }
+
+        return $reasons;
+    }
+}
+
+if (!function_exists('get_inventory_wastage_reasons')) {
+    /**
+     * Adjustment reasons that represent true wastage/loss expenses on the Accrual P&L.
+     */
+    function get_inventory_wastage_reasons(): array
+    {
+        return ['wastage', 'damage', 'theft_loss'];
+    }
+}
+
+if (!function_exists('get_inventory_adjustment_reason_label')) {
+    /**
+     * Resolve a human-readable label for a stored adjustment_reason code.
+     */
+    function get_inventory_adjustment_reason_label(?string $reason): string
+    {
+        if ($reason === null || $reason === '') {
+            return '';
+        }
+        $all = get_inventory_adjustment_reasons();
+        foreach ($all as $group) {
+            if (isset($group[$reason])) {
+                return $group[$reason];
+            }
+        }
+        return ucwords(str_replace('_', ' ', $reason));
+    }
+}
+
+if (!function_exists('create_raw_material_with_opening_stock')) {
+    /**
+     * Create a raw material and, when opening stock > 0, log an opening_balance transaction atomically.
+     */
+    function create_raw_material_with_opening_stock(
+        mysqli $conn,
+        string $name,
+        int $unit_id,
+        string $current_stock_raw,
+        string $minimum_stock_raw,
+        int $acting_user_id
+    ): array {
+        $name = trim($name);
+        $current_stock_raw = trim($current_stock_raw);
+        $minimum_stock_raw = trim($minimum_stock_raw);
+
+        if ($name === '') {
+            return ['success' => false, 'material_id' => 0, 'error' => 'Material name is required.'];
+        }
+        if ($unit_id <= 0) {
+            return ['success' => false, 'material_id' => 0, 'error' => 'Please select a valid unit of measure.'];
+        }
+
+        $uom_stmt = mysqli_prepare($conn, "SELECT id, name, symbol, allow_decimal, status FROM units_of_measure WHERE id = ?");
+        mysqli_stmt_bind_param($uom_stmt, "i", $unit_id);
+        mysqli_stmt_execute($uom_stmt);
+        $uom = mysqli_fetch_assoc(mysqli_stmt_get_result($uom_stmt));
+        mysqli_stmt_close($uom_stmt);
+
+        if (!$uom || $uom["status"] !== "active") {
+            return ['success' => false, 'material_id' => 0, 'error' => 'Selected unit of measure is inactive or invalid.'];
+        }
+
+        $allow_decimal = (int) $uom["allow_decimal"];
+        $unit_symbol = $uom["symbol"];
+
+        if (!is_numeric($current_stock_raw) || (float) $current_stock_raw < 0) {
+            return ['success' => false, 'material_id' => 0, 'error' => 'Opening stock must be a non-negative number.'];
+        }
+        if ($allow_decimal === 0 && (strpos($current_stock_raw, '.') !== false && rtrim(explode('.', $current_stock_raw)[1], '0') !== '')) {
+            return [
+                'success' => false,
+                'material_id' => 0,
+                'error' => "Fractional quantities are not allowed for " . htmlspecialchars($uom["name"], ENT_QUOTES, 'UTF-8') . " ($unit_symbol). Please enter a whole number."
+            ];
+        }
+        if (!is_numeric($minimum_stock_raw) || (float) $minimum_stock_raw < 0) {
+            return ['success' => false, 'material_id' => 0, 'error' => 'Minimum stock threshold must be a non-negative number.'];
+        }
+        if ($allow_decimal === 0 && (strpos($minimum_stock_raw, '.') !== false && rtrim(explode('.', $minimum_stock_raw)[1], '0') !== '')) {
+            return [
+                'success' => false,
+                'material_id' => 0,
+                'error' => "Fractional quantities are not allowed for minimum stock threshold for " . htmlspecialchars($uom["name"], ENT_QUOTES, 'UTF-8') . " ($unit_symbol)."
+            ];
+        }
+
+        $current_stock = (float) $current_stock_raw;
+        $minimum_stock = (float) $minimum_stock_raw;
+        $created_by = ($acting_user_id > 0) ? $acting_user_id : null;
+
+        mysqli_begin_transaction($conn);
+        try {
+            $sql = "INSERT INTO raw_materials (name, unit, unit_id, current_stock, minimum_stock) VALUES (?, ?, ?, ?, ?)";
+            $stmt = mysqli_prepare($conn, $sql);
+            if (!$stmt) {
+                throw new Exception("Failed to prepare raw material insert: " . mysqli_error($conn));
+            }
+            mysqli_stmt_bind_param($stmt, "ssidd", $name, $unit_symbol, $unit_id, $current_stock, $minimum_stock);
+            if (!mysqli_stmt_execute($stmt)) {
+                $err = mysqli_error($conn);
+                mysqli_stmt_close($stmt);
+                throw new Exception("Failed to create raw material: " . $err);
+            }
+            $material_id = (int) mysqli_insert_id($conn);
+            mysqli_stmt_close($stmt);
+
+            if ($current_stock > 0) {
+                $tx_sql = "INSERT INTO inventory_transactions
+                           (raw_material_id, type, quantity, unit_cost, total_cost, reference_type, reference_id, created_by, notes)
+                           VALUES (?, 'opening_balance', ?, 0.0000, 0.00, 'raw_material', ?, ?, 'Opening stock recorded on material creation')";
+                $tx_stmt = mysqli_prepare($conn, $tx_sql);
+                if (!$tx_stmt) {
+                    throw new Exception("Failed to prepare opening balance transaction: " . mysqli_error($conn));
+                }
+                mysqli_stmt_bind_param($tx_stmt, "idii", $material_id, $current_stock, $material_id, $created_by);
+                if (!mysqli_stmt_execute($tx_stmt)) {
+                    $err = mysqli_error($conn);
+                    mysqli_stmt_close($tx_stmt);
+                    throw new Exception("Failed to record opening balance transaction: " . $err);
+                }
+                mysqli_stmt_close($tx_stmt);
+            }
+
+            mysqli_commit($conn);
+            return ['success' => true, 'material_id' => $material_id, 'error' => ''];
+        } catch (Exception $e) {
+            mysqli_rollback($conn);
+            return ['success' => false, 'material_id' => 0, 'error' => $e->getMessage()];
+        }
+    }
+}
+
+if (!function_exists('record_inventory_adjustment')) {
+    /**
+     * Record a manual inventory adjustment (adjustment_in or adjustment_out only) with reason category.
+     */
+    function record_inventory_adjustment(
+        mysqli $conn,
+        int $raw_material_id,
+        string $type,
+        string $adjustment_reason,
+        string $quantity_raw,
+        string $notes,
+        int $acting_user_id
+    ): array {
+        $type = trim($type);
+        $adjustment_reason = trim($adjustment_reason);
+        $notes = trim($notes);
+
+        if ($raw_material_id <= 0) {
+            return ['success' => false, 'transaction_id' => 0, 'error' => 'Please select a valid raw material.'];
+        }
+
+        if ($type === 'purchase') {
+            return [
+                'success' => false,
+                'transaction_id' => 0,
+                'error' => 'Manual purchase entries are not allowed here. Please record supplier purchases through Purchases.'
+            ];
+        }
+
+        if (!in_array($type, ['adjustment_in', 'adjustment_out'], true)) {
+            return ['success' => false, 'transaction_id' => 0, 'error' => 'Invalid adjustment type selected.'];
+        }
+
+        $allowed_reasons = get_inventory_adjustment_reasons($type);
+        if ($adjustment_reason === '' || !array_key_exists($adjustment_reason, $allowed_reasons)) {
+            return ['success' => false, 'transaction_id' => 0, 'error' => 'Please select a valid adjustment reason for the chosen direction.'];
+        }
+
+        $uom_check = validateMaterialQuantity($conn, $raw_material_id, $quantity_raw, "Transaction quantity");
+        if (!$uom_check["valid"]) {
+            return ['success' => false, 'transaction_id' => 0, 'error' => $uom_check["error"]];
+        }
+
+        $quantity = (float) $uom_check["quantity"];
+        $created_by = ($acting_user_id > 0) ? $acting_user_id : null;
+
+        mysqli_begin_transaction($conn);
+        try {
+            $mat_stmt = mysqli_prepare($conn, "
+                SELECT rm.id, rm.name, rm.unit, rm.current_stock, rm.current_unit_cost, uom.allow_decimal
+                FROM raw_materials rm
+                LEFT JOIN units_of_measure uom ON rm.unit_id = uom.id
+                WHERE rm.id = ?
+                FOR UPDATE
+            ");
+            mysqli_stmt_bind_param($mat_stmt, "i", $raw_material_id);
+            mysqli_stmt_execute($mat_stmt);
+            $material = mysqli_fetch_assoc(mysqli_stmt_get_result($mat_stmt));
+            mysqli_stmt_close($mat_stmt);
+
+            if (!$material) {
+                throw new Exception("Selected raw material does not exist.");
+            }
+
+            $allow_decimal = (int) ($material["allow_decimal"] ?? 1);
+            if ($allow_decimal === 0 && floor($quantity) != $quantity) {
+                throw new Exception("Fractional quantities are not allowed for " . $material["name"] . " (" . $material["unit"] . "). Please enter a whole number.");
+            }
+
+            $current_stock = (float) $material["current_stock"];
+            $unit_cost = (float) ($material["current_unit_cost"] ?? 0);
+            $total_cost = round($quantity * $unit_cost, 2);
+
+            if ($type === "adjustment_out" && $quantity > $current_stock) {
+                throw new Exception("Insufficient stock available. Current stock of " . $material["name"] . " is " . number_format($current_stock, 3) . " " . $material["unit"] . ".");
+            }
+
+            $final_notes = ($notes !== '') ? $notes : $allowed_reasons[$adjustment_reason];
+
+            $tx_sql = "INSERT INTO inventory_transactions
+                       (raw_material_id, type, quantity, unit_cost, total_cost, created_by, notes, adjustment_reason)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            $tx_stmt = mysqli_prepare($conn, $tx_sql);
+            if (!$tx_stmt) {
+                throw new Exception("Failed to prepare inventory transaction: " . mysqli_error($conn));
+            }
+            mysqli_stmt_bind_param($tx_stmt, "isdddiss", $raw_material_id, $type, $quantity, $unit_cost, $total_cost, $created_by, $final_notes, $adjustment_reason);
+            if (!mysqli_stmt_execute($tx_stmt)) {
+                $err = mysqli_error($conn);
+                mysqli_stmt_close($tx_stmt);
+                throw new Exception("Failed to create inventory transaction: " . $err);
+            }
+            $tx_id = (int) mysqli_insert_id($conn);
+            mysqli_stmt_close($tx_stmt);
+
+            if ($type === "adjustment_in") {
+                $upd_sql = "UPDATE raw_materials SET current_stock = current_stock + ? WHERE id = ?";
+                $upd_stmt = mysqli_prepare($conn, $upd_sql);
+                mysqli_stmt_bind_param($upd_stmt, "di", $quantity, $raw_material_id);
+            } else {
+                $upd_sql = "UPDATE raw_materials SET current_stock = current_stock - ? WHERE id = ? AND current_stock >= ?";
+                $upd_stmt = mysqli_prepare($conn, $upd_sql);
+                mysqli_stmt_bind_param($upd_stmt, "did", $quantity, $raw_material_id, $quantity);
+            }
+
+            if (!mysqli_stmt_execute($upd_stmt) || mysqli_stmt_affected_rows($upd_stmt) !== 1) {
+                mysqli_stmt_close($upd_stmt);
+                throw new Exception("Failed to update inventory stock balance.");
+            }
+            mysqli_stmt_close($upd_stmt);
+
+            mysqli_commit($conn);
+            return ['success' => true, 'transaction_id' => $tx_id, 'error' => ''];
+        } catch (Exception $e) {
+            mysqli_rollback($conn);
+            return ['success' => false, 'transaction_id' => 0, 'error' => $e->getMessage()];
+        }
+    }
+}
+
 
 

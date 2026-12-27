@@ -10,8 +10,12 @@ require_once "../includes/role.php";
 
 requireRole(["admin"]);
 
-$from = $_GET["from"] ?? date("Y-m-01");
-$to = $_GET["to"] ?? date("Y-m-d");
+$from_raw = trim($_GET["from"] ?? "");
+$to_raw = trim($_GET["to"] ?? "");
+$from_dt = DateTime::createFromFormat('Y-m-d', $from_raw);
+$to_dt = DateTime::createFromFormat('Y-m-d', $to_raw);
+$from = ($from_dt && $from_dt->format('Y-m-d') === $from_raw) ? $from_raw : date("Y-m-01");
+$to = ($to_dt && $to_dt->format('Y-m-d') === $to_raw) ? $to_raw : date("Y-m-d");
 
 // 1. REVENUE RECOGNITION (Completed orders within period)
 // Accrual Revenue Principles:
@@ -72,17 +76,22 @@ $cogs = (float) $cogs_res["total_cogs"];
 $consumption_lines_count = (int) $cogs_res["consumption_lines_count"];
 $zero_cost_lines_count = (int) $cogs_res["zero_cost_lines_count"];
 
-// 3. INVENTORY ADJUSTMENTS / WASTAGE
+// 3. INVENTORY WASTAGE / LOSSES (Only explicitly classified wastage/damage/theft_loss outflows)
+$wastage_reasons = get_inventory_wastage_reasons();
+$wastage_placeholders = implode(',', array_fill(0, count($wastage_reasons), '?'));
 $waste_sql = "
     SELECT 
         COALESCE(SUM(total_cost), 0) AS total_wastage,
         COUNT(id) AS waste_lines_count
     FROM inventory_transactions
-    WHERE type = 'adjustment'
+    WHERE type = 'adjustment_out'
+    AND adjustment_reason IN ($wastage_placeholders)
     AND DATE(created_at) BETWEEN ? AND ?
 ";
 $waste_stmt = mysqli_prepare($conn, $waste_sql);
-mysqli_stmt_bind_param($waste_stmt, "ss", $from, $to);
+$waste_types = str_repeat("s", count($wastage_reasons)) . "ss";
+$waste_params = array_merge($wastage_reasons, [$from, $to]);
+mysqli_stmt_bind_param($waste_stmt, $waste_types, ...$waste_params);
 mysqli_stmt_execute($waste_stmt);
 $waste_res = mysqli_fetch_assoc(mysqli_stmt_get_result($waste_stmt));
 $inventory_adjustments = (float) $waste_res["total_wastage"];

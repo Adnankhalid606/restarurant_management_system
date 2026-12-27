@@ -115,7 +115,7 @@ CREATE TABLE `expenses` (
 CREATE TABLE `inventory_transactions` (
   `id` int(11) NOT NULL,
   `raw_material_id` int(11) NOT NULL,
-  `type` enum('purchase','consumption','adjustment') NOT NULL,
+  `type` enum('purchase','consumption','adjustment','adjustment_in','adjustment_out','opening_balance') NOT NULL,
   `quantity` decimal(10,3) NOT NULL,
   `unit_cost` decimal(12,4) NOT NULL DEFAULT 0.0000,
   `total_cost` decimal(12,2) NOT NULL DEFAULT 0.00,
@@ -123,6 +123,7 @@ CREATE TABLE `inventory_transactions` (
   `reference_id` int(11) DEFAULT NULL,
   `created_by` int(11) DEFAULT NULL,
   `notes` varchar(255) DEFAULT NULL,
+  `adjustment_reason` varchar(50) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

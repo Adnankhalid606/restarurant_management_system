@@ -15,60 +15,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $unit_id = (int) ($_POST["unit_id"] ?? 0);
     $current_stock_raw = trim($_POST["current_stock"] ?? "0");
     $minimum_stock_raw = trim($_POST["minimum_stock"] ?? "0");
+    $acting_user_id = (int) ($_SESSION["user_id"] ?? 0);
 
-    if ($name === "") {
-        $error = "Material name is required.";
-    } elseif ($unit_id <= 0) {
-        $error = "Please select a valid unit of measure.";
+    $res = create_raw_material_with_opening_stock(
+        $conn,
+        $name,
+        $unit_id,
+        $current_stock_raw,
+        $minimum_stock_raw,
+        $acting_user_id
+    );
+
+    if ($res["success"]) {
+        header("Location: materials.php");
+        exit;
     } else {
-        // Validate unit_id exists and is active
-        $uom_stmt = mysqli_prepare($conn, "SELECT id, name, symbol, allow_decimal, status FROM units_of_measure WHERE id = ?");
-        mysqli_stmt_bind_param($uom_stmt, "i", $unit_id);
-        mysqli_stmt_execute($uom_stmt);
-        $uom = mysqli_fetch_assoc(mysqli_stmt_get_result($uom_stmt));
-
-        if (!$uom || $uom["status"] !== "active") {
-            $error = "Selected unit of measure is inactive or invalid.";
-        } else {
-            $allow_decimal = (int) $uom["allow_decimal"];
-            $unit_symbol = $uom["symbol"];
-
-            // Quantity validation for current_stock
-            if (!is_numeric($current_stock_raw) || (float)$current_stock_raw < 0) {
-                $error = "Opening stock must be a non-negative number.";
-            } elseif ($allow_decimal === 0 && (strpos($current_stock_raw, '.') !== false && rtrim(explode('.', $current_stock_raw)[1], '0') !== '')) {
-                $error = "Fractional quantities are not allowed for " . htmlspecialchars($uom["name"], ENT_QUOTES, 'UTF-8') . " ($unit_symbol). Please enter a whole number.";
-            } elseif (!is_numeric($minimum_stock_raw) || (float)$minimum_stock_raw < 0) {
-                $error = "Minimum stock threshold must be a non-negative number.";
-            } elseif ($allow_decimal === 0 && (strpos($minimum_stock_raw, '.') !== false && rtrim(explode('.', $minimum_stock_raw)[1], '0') !== '')) {
-                $error = "Fractional quantities are not allowed for minimum stock threshold for " . htmlspecialchars($uom["name"], ENT_QUOTES, 'UTF-8') . " ($unit_symbol).";
-            } else {
-                $current_stock = (float) $current_stock_raw;
-                $minimum_stock = (float) $minimum_stock_raw;
-
-                $sql = "INSERT INTO raw_materials
-                        (name, unit, unit_id, current_stock, minimum_stock)
-                        VALUES (?, ?, ?, ?, ?)";
-
-                $stmt = mysqli_prepare($conn, $sql);
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    "ssidd",
-                    $name,
-                    $unit_symbol,
-                    $unit_id,
-                    $current_stock,
-                    $minimum_stock
-                );
-
-                if (mysqli_stmt_execute($stmt)) {
-                    header("Location: materials.php");
-                    exit;
-                } else {
-                    $error = "Failed to create raw material: " . mysqli_error($conn);
-                }
-            }
-        }
+        $error = $res["error"];
     }
 }
 
