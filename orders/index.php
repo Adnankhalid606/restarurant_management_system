@@ -189,42 +189,42 @@ require_once "../includes/header.php";
                         <?php while ($order = mysqli_fetch_assoc($result)) { ?>
                             <tr>
                                 <td>
-                                    <span class="fw-semibold text-dark">#<?php echo $order["id"]; ?></span>
+                                    <span class="fw-semibold rb-text-primary rb-tabular">#<?php echo $order["id"]; ?></span>
                                 </td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
-                                        <i class="bi bi-person text-muted"></i>
-                                        <span class="fw-medium text-dark">
+                                        <i class="bi bi-person rb-text-muted"></i>
+                                        <span class="fw-medium rb-text-primary">
                                             <?php echo htmlspecialchars($order["customer_name"] ?? "Walk-in", ENT_QUOTES, 'UTF-8'); ?>
                                         </span>
                                     </div>
                                 </td>
                                 <td>
                                     <?php if ($order["order_type"] === "dine_in") { ?>
-                                        <span class="badge bg-light text-dark border">
-                                            <i class="bi bi-grid-3x3-gap text-muted me-1"></i>Table <?php echo htmlspecialchars($order["table_number"] ?? "-", ENT_QUOTES, 'UTF-8'); ?>
+                                        <span class="rb-pill">
+                                            <i class="bi bi-grid-3x3-gap rb-text-muted"></i>Table <?php echo htmlspecialchars($order["table_number"] ?? "-", ENT_QUOTES, 'UTF-8'); ?>
                                         </span>
                                     <?php } elseif ($order["order_type"] === "pickup") { ?>
-                                        <span class="badge bg-light text-muted border">
-                                            <i class="bi bi-bag me-1"></i>Pickup
+                                        <span class="rb-pill">
+                                            <i class="bi bi-bag"></i>Pickup
                                         </span>
                                     <?php } elseif ($order["order_type"] === "delivery") { ?>
-                                        <span class="badge bg-light text-muted border">
-                                            <i class="bi bi-truck me-1"></i>Delivery
+                                        <span class="rb-pill">
+                                            <i class="bi bi-truck"></i>Delivery
                                         </span>
                                     <?php } else { ?>
-                                        <span class="badge bg-light text-muted border text-capitalize">
+                                        <span class="rb-pill text-capitalize">
                                             <?php echo htmlspecialchars($order["order_type"], ENT_QUOTES, 'UTF-8'); ?>
                                         </span>
                                     <?php } ?>
                                 </td>
                                 <td>
-                                    <span class="text-secondary">
+                                    <span class="rb-text-muted">
                                         <?php echo htmlspecialchars($order["waiter_name"] ?? "-", ENT_QUOTES, 'UTF-8'); ?>
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="fw-bold text-dark">
+                                    <span class="fw-bold rb-text-primary rb-tabular">
                                         Rs. <?php echo number_format($order["total_amount"], 2); ?>
                                     </span>
                                 </td>

@@ -169,8 +169,8 @@ require_once "../includes/header.php";
         <div class="text-muted mb-3">
             <i class="bi bi-box-seam fs-1 text-secondary opacity-50"></i>
         </div>
-        <h5 class="fw-semibold text-dark mb-1">No Raw Materials Found</h5>
-        <p class="text-muted small mb-4">There are currently no raw material items recorded in inventory.</p>
+        <h5 class="fw-semibold rb-text-primary mb-1">No Raw Materials Found</h5>
+        <p class="rb-text-muted small mb-4">There are currently no raw material items recorded in inventory.</p>
         <?php if (($_SESSION['role'] ?? '') === 'admin') { ?>
             <a href="create-material.php" class="btn btn-primary btn-sm">
                 <i class="bi bi-plus-lg me-1"></i>Add First Material
@@ -181,8 +181,8 @@ require_once "../includes/header.php";
     <!-- Materials Table -->
     <div class="pos-card overflow-hidden shadow-sm">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="materialsTable">
-                <thead class="table-light">
+            <table class="table table-pos table-hover align-middle mb-0 rb-tabular" id="materialsTable">
+                <thead>
                     <tr>
                         <th style="width: 70px;">ID</th>
                         <th>Material Name</th>

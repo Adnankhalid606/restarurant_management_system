@@ -216,8 +216,8 @@ require_once "../includes/header.php";
     <!-- Transactions Table -->
     <div class="pos-card overflow-hidden shadow-sm">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="txTable">
-                <thead class="table-light">
+            <table class="table table-pos table-hover align-middle mb-0 rb-tabular" id="txTable">
+                <thead>
                     <tr>
                         <th style="width: 70px;">ID</th>
                         <th>Raw Material</th>

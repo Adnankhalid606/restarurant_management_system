@@ -102,8 +102,8 @@ require_once "../includes/header.php";
         <div class="row g-2 align-items-center justify-content-between">
             <div class="col-12 col-md-5">
                 <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0">
-                        <i class="bi bi-search text-muted"></i>
+                    <span class="input-group-text rb-surface-subtle border-end-0">
+                        <i class="bi bi-search rb-text-muted"></i>
                     </span>
                     <input 
                         type="text" 
@@ -126,18 +126,18 @@ require_once "../includes/header.php";
         <span class="pos-card-title">
             <i class="bi bi-journal-text text-primary me-2"></i>Configured Menu Item Recipes
         </span>
-        <span class="badge bg-light text-dark border">
+        <span class="rb-pill">
             Auto-Sync on Order Complete
         </span>
     </div>
     <div class="pos-card-body p-0">
         <?php if ($total_recipes === 0) { ?>
             <div class="text-center py-5">
-                <div class="mb-3 text-muted">
+                <div class="mb-3 rb-text-muted">
                     <i class="bi bi-journal-x fs-1"></i>
                 </div>
-                <h5 class="fw-semibold text-dark">No Recipe Formulations Found</h5>
-                <p class="text-muted small mb-3">
+                <h5 class="fw-semibold rb-text-primary">No Recipe Formulations Found</h5>
+                <p class="rb-text-muted small mb-3">
                     Recipes link menu dishes to inventory raw materials for automatic stock deduction upon kitchen order completion.
                 </p>
                 <?php if (($_SESSION['role'] ?? '') === 'admin') { ?>
@@ -148,7 +148,7 @@ require_once "../includes/header.php";
             </div>
         <?php } else { ?>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" id="recipesTable">
+                <table class="table table-pos table-hover align-middle mb-0 rb-tabular" id="recipesTable">
                     <thead>
                         <tr>
                             <th class="ps-3" style="width: 100px;">Recipe ID</th>

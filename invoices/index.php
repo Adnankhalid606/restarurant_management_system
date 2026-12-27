@@ -168,12 +168,12 @@ require_once "../includes/header.php";
 <?php } ?>
 
 <!-- Metric Summary Cards -->
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 rb-tabular">
     <div class="col-6 col-lg-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Total Invoices</span>
-                <span class="fs-4 fw-bold text-dark font-monospace"><?php echo $total_invoices_count; ?></span>
+                <span class="rb-text-muted small d-block">Total Invoices</span>
+                <span class="fs-4 fw-bold rb-text-primary font-monospace"><?php echo $total_invoices_count; ?></span>
             </div>
             <div class="badge-subtle badge-status-completed p-2 rounded">
                 <i class="bi bi-receipt-cutoff fs-4 text-primary"></i>
@@ -183,7 +183,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-lg-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Payment Pending</span>
+                <span class="rb-text-muted small d-block">Payment Pending</span>
                 <span class="fs-4 fw-bold text-warning font-monospace"><?php echo $pending_invoices_count; ?></span>
             </div>
             <div class="badge-subtle badge-status-pending p-2 rounded">
@@ -194,7 +194,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-lg-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Partially Paid</span>
+                <span class="rb-text-muted small d-block">Partially Paid</span>
                 <span class="fs-4 fw-bold text-info font-monospace"><?php echo $partial_invoices_count; ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
@@ -205,7 +205,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-lg-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Paid in Full</span>
+                <span class="rb-text-muted small d-block">Paid in Full</span>
                 <span class="fs-4 fw-bold text-success font-monospace"><?php echo $paid_invoices_count; ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
@@ -224,8 +224,8 @@ require_once "../includes/header.php";
             <input type="hidden" name="page" value="1">
             <div class="col-12 col-md-5">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-light border-end-0">
-                        <i class="bi bi-search text-muted"></i>
+                    <span class="input-group-text rb-surface-subtle border-end-0">
+                        <i class="bi bi-search rb-text-muted"></i>
                     </span>
                     <input 
                         type="text" 

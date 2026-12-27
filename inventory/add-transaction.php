@@ -95,11 +95,11 @@ $posted_qty = $_POST["quantity"] ?? "";
         <?php } ?>
 
         <div class="pos-card shadow-sm">
-            <div class="pos-card-header bg-light">
+            <div class="pos-card-header rb-surface-subtle">
                 <span class="pos-card-title">
                     <i class="bi bi-arrow-left-right text-primary me-2"></i>Stock Movement Record
                 </span>
-                <span class="badge bg-white text-muted border">Inventory Mutation</span>
+                <span class="rb-pill">Inventory Mutation</span>
             </div>
             <div class="pos-card-body p-4">
                 <form method="POST">
@@ -109,7 +109,7 @@ $posted_qty = $_POST["quantity"] ?? "";
                         <label for="materialSelect" class="form-label pos-form-label">
                             Target Raw Material <span class="text-danger">*</span>
                         </label>
-                        <select name="raw_material_id" id="materialSelect" class="form-select pos-form-control py-2 fs-6" required>
+                        <select name="raw_material_id" id="materialSelect" class="form-select pos-form-control py-2 fs-6 searchable-select-enabled" data-searchable-portal="true" data-placeholder="Search raw material..." required>
                             <option value="">-- Choose Raw Material --</option>
                             <?php 
                             mysqli_data_seek($materials, 0);
@@ -219,6 +219,7 @@ $posted_qty = $_POST["quantity"] ?? "";
     </div>
 </div>
 
+<script src="../assets/js/searchable-select.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const matSelect = document.getElementById('materialSelect');
