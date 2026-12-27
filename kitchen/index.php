@@ -87,7 +87,7 @@ $total_active = count($active_orders);
             <i class="bi bi-fire text-danger me-2"></i>Kitchen Display System (KDS)
         </h2>
         <p class="page-header-subtitle">
-            Active Kitchen Queue &bull; <span id="total-active-count"><?php echo $total_active; ?></span> Tickets In Progress
+            Active Kitchen Queue &bull; <span id="total-active-count" aria-live="polite"><?php echo $total_active; ?></span> Tickets In Progress
         </p>
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -109,7 +109,7 @@ $total_active = count($active_orders);
 </div>
 
 <!-- 3-Stage Kitchen Kanban Pipeline -->
-<div class="row g-3 <?php echo ($total_active === 0) ? 'd-none' : ''; ?>" id="kdsKanbanBoard">
+<div class="row g-3 <?php echo ($total_active === 0) ? 'd-none' : ''; ?>" id="kdsKanbanBoard" aria-live="polite">
     <!-- Stage 1: PENDING (New Orders) -->
     <div class="col-12 col-md-4">
         <div class="kds-column" id="kds-column-pending">

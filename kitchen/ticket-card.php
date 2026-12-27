@@ -9,6 +9,8 @@ if (!function_exists('renderKdsTicketCard')) {
         $id = (int) $order['id'];
         $status = $order['status'];
         $age = getKitchenOrderAge($order['created_at']);
+        $age_minutes = !empty($order['created_at']) ? max(0, floor((time() - strtotime($order['created_at'])) / 60)) : 0;
+        $age_urgency_class = $age_minutes >= 25 ? 'kds-age-urgent' : ($age_minutes >= 15 ? 'kds-age-warn' : 'rb-surface');
         $order_type = $order['order_type'];
         $table_num = !empty($order['table_number']) ? htmlspecialchars($order['table_number'], ENT_QUOTES, 'UTF-8') : '-';
         $waiter = htmlspecialchars($order['waiter_name'] ?? '-', ENT_QUOTES, 'UTF-8');
@@ -39,7 +41,7 @@ if (!function_exists('renderKdsTicketCard')) {
                         </span>
                     <?php } ?>
                 </div>
-                <span class="kds-age-pill bg-white text-muted border">
+                <span class="kds-age-pill <?php echo $age_urgency_class; ?> border rb-tabular">
                     <i class="bi bi-stopwatch me-1"></i><?php echo $age; ?>
                 </span>
             </div>
@@ -72,15 +74,15 @@ if (!function_exists('renderKdsTicketCard')) {
                 </div>
 
                 <!-- Primary Action Buttons Based on Status -->
-                <div class="d-flex flex-column gap-1 mb-2">
-                    <a href="view.php?id=<?php echo $id; ?>" class="btn btn-outline-secondary btn-sm w-100 fw-medium d-flex align-items-center justify-content-center gap-1">
+                <div class="d-flex flex-column gap-2 mb-2">
+                    <a href="view.php?id=<?php echo $id; ?>" class="btn btn-outline-secondary btn-sm w-100 py-2 fw-medium d-flex align-items-center justify-content-center gap-1">
                         <i class="bi bi-receipt"></i>
                         <span>View Items to Prepare</span>
                     </a>
 
                     <?php if ($status === 'pending') { ?>
                         <button type="button" 
-                                class="btn btn-warning btn-sm w-100 fw-semibold text-dark d-flex align-items-center justify-content-center gap-1 kds-action-btn"
+                                class="btn btn-warning btn-sm w-100 py-2 fw-semibold text-dark d-flex align-items-center justify-content-center gap-1 kds-action-btn"
                                 data-action="preparing"
                                 data-order-id="<?php echo $id; ?>">
                             <i class="bi bi-fire"></i>
@@ -88,7 +90,7 @@ if (!function_exists('renderKdsTicketCard')) {
                         </button>
                     <?php } elseif ($status === 'preparing') { ?>
                         <button type="button" 
-                                class="btn btn-primary btn-sm w-100 fw-semibold d-flex align-items-center justify-content-center gap-1 kds-action-btn"
+                                class="btn btn-primary btn-sm w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-1 kds-action-btn"
                                 data-action="ready"
                                 data-order-id="<?php echo $id; ?>">
                             <i class="bi bi-check-circle"></i>
@@ -96,7 +98,7 @@ if (!function_exists('renderKdsTicketCard')) {
                         </button>
                     <?php } elseif ($status === 'ready') { ?>
                         <button type="button" 
-                                class="btn btn-success btn-sm w-100 fw-semibold d-flex align-items-center justify-content-center gap-1 kds-action-btn"
+                                class="btn btn-success btn-sm w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-1 kds-action-btn"
                                 data-action="completed"
                                 data-order-id="<?php echo $id; ?>">
                             <i class="bi bi-check2-all"></i>

@@ -479,8 +479,8 @@ $posted_waiter_id = $_POST["waiter_id"] ?? "";
                         </span>
                         <!-- Compact Search Bar -->
                         <div class="input-group input-group-sm" style="max-width: 220px;">
-                            <span class="input-group-text bg-white border-end-0">
-                                <i class="bi bi-search text-muted"></i>
+                            <span class="input-group-text rb-surface-subtle border-end-0">
+                                <i class="bi bi-search rb-text-muted"></i>
                             </span>
                             <input 
                                 type="text" 
@@ -572,7 +572,7 @@ $posted_waiter_id = $_POST["waiter_id"] ?? "";
         <div class="col-12 col-lg-5">
             <!-- Service & Guest Card -->
             <div class="pos-card mb-3">
-                <div class="pos-card-header bg-light">
+                <div class="pos-card-header rb-surface-subtle">
                     <span class="pos-card-title"><i class="bi bi-info-circle me-2 text-primary"></i>Service &amp; Guest</span>
                 </div>
                 <div class="pos-card-body p-3">
@@ -642,11 +642,11 @@ $posted_waiter_id = $_POST["waiter_id"] ?? "";
 
             <!-- Current Order Basket Card -->
             <div class="pos-card shadow-sm">
-                <div class="pos-card-header bg-light d-flex align-items-center justify-content-between">
+                <div class="pos-card-header rb-surface-subtle d-flex align-items-center justify-content-between">
                     <span class="pos-card-title">
                         <i class="bi bi-receipt me-2 text-primary"></i>Order Ticket
                     </span>
-                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="clearCart()" title="Empty basket">
+                    <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2" onclick="clearCart()" title="Empty basket">
                         <i class="bi bi-trash"></i> Clear
                     </button>
                 </div>
@@ -657,20 +657,20 @@ $posted_waiter_id = $_POST["waiter_id"] ?? "";
                     </div>
 
                     <!-- Empty Cart Notice -->
-                    <div id="emptyCartNotice" class="text-center text-muted p-4 border rounded bg-light mb-3">
+                    <div id="emptyCartNotice" class="text-center rb-text-muted p-4 border rounded rb-surface-subtle mb-3">
                         <i class="bi bi-basket3 fs-2 d-block mb-1 text-secondary opacity-50"></i>
                         <span class="small">Ticket is empty.<br>Click dishes on the left to add items.</span>
                     </div>
 
                     <!-- Order Summary Box -->
-                    <div class="order-summary-box my-3 p-2 bg-light rounded border">
+                    <div class="order-summary-box my-3 p-3 rb-surface-subtle rounded border rb-tabular">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="text-muted small">Total Items:</span>
-                            <span id="summaryItemCount" class="fw-semibold text-dark">0</span>
+                            <span class="rb-text-muted small">Total Items:</span>
+                            <span id="summaryItemCount" class="fw-semibold rb-text-primary">0</span>
                         </div>
                         <hr class="my-1 border-secondary-subtle">
                         <div class="d-flex justify-content-between align-items-center">
-                            <span class="fw-bold text-dark">Total Amount:</span>
+                            <span class="fw-bold rb-text-primary">Total Amount:</span>
                             <span id="summaryTotal" class="fs-4 fw-bold text-primary">Rs. 0.00</span>
                         </div>
                     </div>

@@ -526,7 +526,7 @@ require_once "../includes/header.php";
     </div>
 </div>
 
-<div class="alert alert-light border py-2 px-3 mb-4 small text-muted d-flex align-items-center gap-2">
+<div class="alert rb-surface-subtle border py-2 px-3 mb-4 small rb-text-muted d-flex align-items-center gap-2 rb-tabular">
     <i class="bi bi-shield-check text-primary fs-5"></i>
     <div>
         Order items and total pricing (Rs. <?php echo number_format($order["total_amount"], 2); ?>) are locked for audit integrity. Use this screen to update seating, service type, or workflow status.

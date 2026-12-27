@@ -513,6 +513,48 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
+.kds-age-warn {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d !important;
+  font-weight: 600;
+}
+
+.kds-age-urgent {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5 !important;
+  font-weight: 700;
+}
+
+[data-bs-theme="dark"] .kds-age-warn {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+
+[data-bs-theme="dark"] .kds-age-urgent {
+  background-color: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+}
+
+.rb-kpi-card {
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.rb-kpi-card:hover {
+  border-color: var(--rb-accent);
+  transform: translateY(-1px);
+}
+
+.pos-cat-pill {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

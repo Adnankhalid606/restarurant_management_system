@@ -49,12 +49,12 @@ require_once "../includes/header.php";
 </div>
 
 <!-- Table Status Metric Cards -->
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 rb-tabular">
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Total Tables</span>
-                <span class="fs-4 fw-bold text-dark"><?php echo $status_counts['all']; ?></span>
+                <span class="rb-text-muted small d-block">Total Tables</span>
+                <span class="fs-4 fw-bold rb-text-primary"><?php echo $status_counts['all']; ?></span>
             </div>
             <div class="badge-subtle badge-status-completed p-2 rounded">
                 <i class="bi bi-grid-3x3-gap fs-4"></i>
@@ -64,7 +64,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Available</span>
+                <span class="rb-text-muted small d-block">Available</span>
                 <span class="fs-4 fw-bold text-success"><?php echo $status_counts['available']; ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
@@ -75,7 +75,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Occupied</span>
+                <span class="rb-text-muted small d-block">Occupied</span>
                 <span class="fs-4 fw-bold text-danger"><?php echo $status_counts['occupied']; ?></span>
             </div>
             <div class="badge-subtle badge-status-cancelled p-2 rounded">
@@ -86,7 +86,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Reserved</span>
+                <span class="rb-text-muted small d-block">Reserved</span>
                 <span class="fs-4 fw-bold text-primary"><?php echo $status_counts['reserved']; ?></span>
             </div>
             <div class="badge-subtle badge-status-preparing p-2 rounded">
@@ -174,12 +174,12 @@ require_once "../includes/header.php";
                             <div>
                                 <div class="d-flex align-items-start justify-content-between mb-3">
                                     <div class="d-flex align-items-center gap-2">
-                                        <div class="rounded-2 p-2 bg-light border text-primary">
+                                        <div class="rounded-2 p-2 rb-surface-subtle border text-primary">
                                             <i class="bi bi-grid-3x3-gap fs-5"></i>
                                         </div>
                                         <div>
                                             <div class="table-card-number">Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?></div>
-                                            <span class="text-muted small">ID: #<?php echo $t['id']; ?></span>
+                                            <span class="rb-text-muted small">ID: #<?php echo $t['id']; ?></span>
                                         </div>
                                     </div>
                                     <span class="badge <?php echo $badge_class; ?> border text-capitalize px-2 py-1">
@@ -201,10 +201,10 @@ require_once "../includes/header.php";
                                     <a href="edit.php?id=<?php echo $t['id']; ?>" class="btn btn-outline-secondary btn-sm" title="Edit Table">
                                         <i class="bi bi-pencil me-1"></i>Edit
                                     </a>
-                                    <form method="POST" action="delete.php" class="d-inline" onsubmit="return confirm('Are you sure you want to delete Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?>?');">
+                                    <form method="POST" action="delete.php" class="d-inline" data-confirm="Are you sure you want to delete Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?>?" data-confirm-title="Delete Dining Table" data-confirm-btn="Delete">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="id" value="<?php echo $t['id']; ?>">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Table">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Table" aria-label="Delete Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?>">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </form>
@@ -224,8 +224,8 @@ require_once "../includes/header.php";
         <div class="tab-pane fade" id="listView" role="tabpanel">
             <div class="pos-card overflow-hidden">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" id="tablesListTable">
-                        <thead class="table-light">
+                    <table class="table table-pos table-hover align-middle mb-0" id="tablesListTable">
+                        <thead>
                             <tr>
                                 <th style="width: 80px;">ID</th>
                                 <th>Table Number</th>
