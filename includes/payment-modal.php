@@ -26,22 +26,22 @@ $active_methods = $active_methods ?? [];
 
             <div class="modal-body p-4">
                 <!-- Invoice Header Summary Bar -->
-                <div class="p-3 bg-light rounded border mb-4">
+                <div class="p-3 rb-surface-subtle rounded border mb-4 rb-tabular">
                     <div class="row g-2 align-items-center">
                         <div class="col-6 col-sm-3">
-                            <span class="text-muted small d-block">Invoice Number</span>
-                            <span class="font-monospace fw-bold text-dark fs-6" id="summary_inv_num">-</span>
+                            <span class="rb-text-muted small d-block">Invoice Number</span>
+                            <span class="font-monospace fw-bold rb-text-primary fs-6" id="summary_inv_num">-</span>
                         </div>
                         <div class="col-6 col-sm-3">
-                            <span class="text-muted small d-block">Order Ref</span>
-                            <span class="font-monospace fw-bold text-dark fs-6" id="summary_order_ref">-</span>
+                            <span class="rb-text-muted small d-block">Order Ref</span>
+                            <span class="font-monospace fw-bold rb-text-primary fs-6" id="summary_order_ref">-</span>
                         </div>
                         <div class="col-6 col-sm-3">
-                            <span class="text-muted small d-block">Order Subtotal</span>
-                            <span class="font-monospace fw-bold text-dark fs-6" id="summary_subtotal">Rs. 0.00</span>
+                            <span class="rb-text-muted small d-block">Order Subtotal</span>
+                            <span class="font-monospace fw-bold rb-text-primary fs-6" id="summary_subtotal">Rs. 0.00</span>
                         </div>
                         <div class="col-6 col-sm-3 text-sm-end">
-                            <span class="text-muted small d-block">Previously Paid</span>
+                            <span class="rb-text-muted small d-block">Previously Paid</span>
                             <span class="font-monospace fw-bold text-success fs-6" id="summary_paid">Rs. 0.00</span>
                         </div>
                     </div>
@@ -50,7 +50,7 @@ $active_methods = $active_methods ?? [];
                 <!-- First Payment Adjustments Section (Editable for first payment, locked for subsequent) -->
                 <div id="adjustments_container" class="mb-4">
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                        <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                        <h6 class="fw-bold rb-text-primary mb-0 d-flex align-items-center gap-2">
                             <i class="bi bi-sliders2 text-primary"></i>
                             <span>Discount &amp; Tax / Surcharge Adjustments</span>
                         </h6>
@@ -60,12 +60,12 @@ $active_methods = $active_methods ?? [];
                     </div>
 
                     <!-- Lock Notice (Shown only if payments already exist) -->
-                    <div id="locked_adjustments_notice" class="alert alert-light border small text-muted py-2 px-3 mb-3 d-none">
+                    <div id="locked_adjustments_notice" class="alert alert-light border small rb-text-muted py-2 px-3 mb-3 d-none">
                         <i class="bi bi-lock-fill me-1 text-secondary"></i>
                         <span>Adjustments are permanently locked because payment history already exists for this invoice.</span>
                     </div>
 
-                    <div class="card p-3 bg-light border-0">
+                    <div class="card p-3 rb-surface-subtle border">
                         <div class="row g-3">
                             <div class="col-12 col-md-4">
                                 <label for="pay_discount" class="form-label fw-semibold small mb-1">
@@ -118,17 +118,17 @@ $active_methods = $active_methods ?? [];
                         </div>
 
                         <!-- Live Calculated Totals Breakdown -->
-                        <div class="row g-2 mt-2 pt-2 border-top">
+                        <div class="row g-2 mt-2 pt-2 border-top rb-tabular">
                             <div class="col-6 col-sm-4">
-                                <span class="text-muted small d-block">Calculated Tax:</span>
-                                <span class="font-monospace fw-semibold text-dark" id="live_calc_tax">Rs. 0.00</span>
+                                <span class="rb-text-muted small d-block">Calculated Tax:</span>
+                                <span class="font-monospace fw-semibold rb-text-primary" id="live_calc_tax">Rs. 0.00</span>
                             </div>
                             <div class="col-6 col-sm-4">
-                                <span class="text-muted small d-block">Final Invoice Total:</span>
+                                <span class="rb-text-muted small d-block">Final Invoice Total:</span>
                                 <span class="font-monospace fw-bold text-primary fs-6" id="live_final_total">Rs. 0.00</span>
                             </div>
                             <div class="col-12 col-sm-4 text-sm-end">
-                                <span class="text-muted small d-block">Remaining Balance Due:</span>
+                                <span class="rb-text-muted small d-block">Remaining Balance Due:</span>
                                 <span class="font-monospace fw-bold text-danger fs-6" id="live_remaining_balance">Rs. 0.00</span>
                             </div>
                         </div>
@@ -137,7 +137,7 @@ $active_methods = $active_methods ?? [];
 
                 <!-- Payment Details Section -->
                 <div class="mb-3">
-                    <h6 class="fw-bold text-dark mb-2 d-flex align-items-center gap-2">
+                    <h6 class="fw-bold rb-text-primary mb-2 d-flex align-items-center gap-2">
                         <i class="bi bi-credit-card text-success"></i>
                         <span>Payment Collection Details</span>
                     </h6>
@@ -193,7 +193,7 @@ $active_methods = $active_methods ?? [];
                 </div>
             </div>
 
-            <div class="modal-footer bg-light">
+            <div class="modal-footer rb-surface-subtle">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3">
                     <i class="bi bi-check2-circle"></i>

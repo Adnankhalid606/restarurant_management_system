@@ -28,6 +28,7 @@
             this.isOpen = false;
             this.focusedIndex = -1;
             this.items = []; // { value, label, group, disabled, element }
+            this.menuId = 'rb-ss-menu-' + (++SearchableSelect._uid);
 
             this.buildUI();
             this.syncFromSelect();
@@ -51,14 +52,18 @@
             this.input.setAttribute('role', 'combobox');
             this.input.setAttribute('aria-expanded', 'false');
             this.input.setAttribute('aria-haspopup', 'listbox');
+            this.input.setAttribute('aria-controls', this.menuId);
+            this.input.setAttribute('aria-autocomplete', 'list');
 
             // Dropdown arrow indicator
             this.arrow = document.createElement('span');
             this.arrow.className = 'searchable-select-arrow';
+            this.arrow.setAttribute('aria-hidden', 'true');
             this.arrow.innerHTML = '&#9662;'; // Downward triangle
 
             // Menu container
             this.menu = document.createElement('div');
+            this.menu.id = this.menuId;
             this.menu.className = 'searchable-select-menu';
             this.menu.setAttribute('role', 'listbox');
 
@@ -139,8 +144,9 @@
 
             let lastGroup = null;
             this.renderedOptions = [];
+            this.input.removeAttribute('aria-activedescendant');
 
-            filteredItems.forEach(item => {
+            filteredItems.forEach((item, optIdx) => {
                 // If group changed, render group header
                 if (item.group && item.group !== lastGroup) {
                     lastGroup = item.group;
@@ -151,6 +157,7 @@
                 }
 
                 const optEl = document.createElement('div');
+                optEl.id = `${this.menuId}-opt-${optIdx}`;
                 optEl.className = 'searchable-select-option';
                 optEl.setAttribute('role', 'option');
                 optEl.setAttribute('data-value', item.value);
@@ -163,6 +170,8 @@
                 if (this.select.value === item.value) {
                     optEl.classList.add('is-selected');
                     optEl.setAttribute('aria-selected', 'true');
+                } else {
+                    optEl.setAttribute('aria-selected', 'false');
                 }
 
                 // Safely set text content
@@ -240,6 +249,7 @@
             this.isOpen = false;
             this.container.classList.remove('is-open');
             this.input.setAttribute('aria-expanded', 'false');
+            this.input.removeAttribute('aria-activedescendant');
             if (this.portalMenu) {
                 this.menu.style.display = 'none';
             }
@@ -374,6 +384,9 @@
                 if (idx === index) {
                     opt.element.classList.add('is-focused');
                     opt.element.scrollIntoView({ block: 'nearest' });
+                    if (opt.element.id) {
+                        this.input.setAttribute('aria-activedescendant', opt.element.id);
+                    }
                 } else {
                     opt.element.classList.remove('is-focused');
                 }
@@ -395,6 +408,8 @@
             });
         }
     }
+
+    SearchableSelect._uid = 0;
 
     // Expose globally
     window.SearchableSelect = SearchableSelect;

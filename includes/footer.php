@@ -25,6 +25,7 @@ $no_shell = $no_shell ?? false;
 
 <!-- Local Bootstrap 5.3 Bundle JS -->
 <script src="<?php echo $base_path; ?>assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="<?php echo $base_path; ?>assets/js/ui-feedback.js"></script>
 
 <!-- Mobile Navigation Toggle Script -->
 <script>

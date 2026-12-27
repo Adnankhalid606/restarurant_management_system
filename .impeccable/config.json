@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-27T10:34:09.469Z",
+        "reason": "Offline-bundled local font in assets/Fonts/Inter used for tabular POS data legibility without external CDN dependencies"
+      }
+    ]
+  }
+}

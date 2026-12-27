@@ -78,14 +78,24 @@ $no_shell = true;
 require_once "../includes/header.php";
 ?>
 
-<div class="login-wrapper">
-    <div class="login-card">
+<div class="login-wrapper position-relative">
+    <div class="position-absolute top-0 end-0 p-3">
+        <button class="theme-toggle-btn" id="themeToggleBtn" type="button" role="switch" aria-checked="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+            <span class="theme-toggle-track">
+                <span class="theme-toggle-thumb">
+                    <i class="bi bi-sun-fill theme-icon-sun"></i>
+                    <i class="bi bi-moon-stars-fill theme-icon-moon"></i>
+                </span>
+            </span>
+        </button>
+    </div>
+    <div class="login-card rb-surface">
         <div class="text-center mb-4">
             <div class="login-brand-icon">
                 <i class="bi bi-shop"></i>
             </div>
-            <h4 class="fw-bold mb-1" style="color: var(--pos-brand);">RestoBar POS</h4>
-            <p class="text-muted small mb-0">Restaurant Management System</p>
+            <h4 class="fw-bold mb-1 rb-text-primary">RestoBar POS</h4>
+            <p class="rb-text-muted small mb-0">Restaurant Management System</p>
         </div>
 
         <?php if ($error !== "") { ?>
@@ -100,14 +110,14 @@ require_once "../includes/header.php";
             <div class="mb-3">
                 <label for="login_input" class="form-label pos-form-label">Username or Email</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-white text-muted border-end-0">
+                    <span class="input-group-text rb-surface-subtle rb-text-muted border-end-0">
                         <i class="bi bi-person-badge"></i>
                     </span>
                     <input
                         type="text"
                         id="login_input"
                         name="login_input"
-                        class="form-control pos-form-control border-start-0 ps-0"
+                        class="form-control pos-form-control border-start-0 ps-2"
                         placeholder="username or staff@restobar.com"
                         value="<?php echo isset($_POST['login_input']) ? htmlspecialchars($_POST['login_input'], ENT_QUOTES, 'UTF-8') : ''; ?>"
                         required
@@ -119,14 +129,14 @@ require_once "../includes/header.php";
             <div class="mb-4">
                 <label for="password" class="form-label pos-form-label">Password</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-white text-muted border-end-0">
+                    <span class="input-group-text rb-surface-subtle rb-text-muted border-end-0">
                         <i class="bi bi-lock"></i>
                     </span>
                     <input
                         type="password"
                         id="password"
                         name="password"
-                        class="form-control pos-form-control border-start-0 ps-0"
+                        class="form-control pos-form-control border-start-0 ps-2"
                         placeholder="••••••••"
                         required
                     >
