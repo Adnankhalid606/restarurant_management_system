@@ -30,9 +30,9 @@ require_once "../includes/header.php";
                         <div class="report-icon-box bg-primary-subtle text-primary">
                             <i class="bi bi-graph-up-arrow"></i>
                         </div>
-                        <span class="badge bg-light text-primary border">Revenue &amp; Orders</span>
+                        <span class="rb-pill text-primary">Revenue &amp; Orders</span>
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">Sales Revenue Report</h5>
+                    <h5 class="fw-bold rb-text-primary mb-2">Sales Revenue Report</h5>
                     <p class="text-muted small mb-4">
                         Detailed audit of completed guest orders, dine-in vs. takeaway revenue, guest billing, and payment method settlements.
                     </p>
@@ -56,9 +56,9 @@ require_once "../includes/header.php";
                         <div class="report-icon-box bg-success-subtle text-success">
                             <i class="bi bi-cart-check"></i>
                         </div>
-                        <span class="badge bg-light text-success border">Procurement</span>
+                        <span class="rb-pill text-success">Procurement</span>
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">Purchases Report</h5>
+                    <h5 class="fw-bold rb-text-primary mb-2">Purchases Report</h5>
                     <p class="text-muted small mb-4">
                         Procurement history, supplier invoices, material restocking costs, and settlement status across vendor partners.
                     </p>
@@ -82,9 +82,9 @@ require_once "../includes/header.php";
                         <div class="report-icon-box bg-danger-subtle text-danger">
                             <i class="bi bi-credit-card"></i>
                         </div>
-                        <span class="badge bg-light text-danger border">Operating Costs</span>
+                        <span class="rb-pill text-danger">Operating Costs</span>
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">Operating Expenses Report</h5>
+                    <h5 class="fw-bold rb-text-primary mb-2">Operating Expenses Report</h5>
                     <p class="text-muted small mb-4">
                         Operational overhead tracking including electricity, gas, facility rent, maintenance, and miscellaneous costs.
                     </p>
@@ -108,9 +108,9 @@ require_once "../includes/header.php";
                         <div class="report-icon-box bg-info-subtle text-info">
                             <i class="bi bi-box-seam"></i>
                         </div>
-                        <span class="badge bg-light text-secondary border">Stock Audit</span>
+                        <span class="rb-pill">Stock Audit</span>
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">Inventory Stock Audit</h5>
+                    <h5 class="fw-bold rb-text-primary mb-2">Inventory Stock Audit</h5>
                     <p class="text-muted small mb-4">
                         Current raw material reserves, unit measurements, reorder thresholds, and low-stock replenishment alerts.
                     </p>

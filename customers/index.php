@@ -130,8 +130,8 @@ require_once "../includes/header.php";
             <input type="hidden" name="page" value="1">
             <div class="col-12 col-md-6 col-lg-5">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-light border-end-0">
-                        <i class="bi bi-search text-muted"></i>
+                    <span class="input-group-text rb-surface-subtle border-end-0">
+                        <i class="bi bi-search rb-text-muted"></i>
                     </span>
                     <input 
                         type="text" 
@@ -157,8 +157,8 @@ require_once "../includes/header.php";
         <div class="text-muted mb-3">
             <i class="bi bi-people fs-1 text-secondary opacity-50"></i>
         </div>
-        <h5 class="fw-semibold text-dark mb-1">No Customers Registered</h5>
-        <p class="text-muted small mb-4">There are currently no customer profiles in the system.</p>
+        <h5 class="fw-semibold rb-text-primary mb-1">No Customers Registered</h5>
+        <p class="rb-text-muted small mb-4">There are currently no customer profiles in the system.</p>
         <a href="create.php" class="btn btn-primary btn-sm">
             <i class="bi bi-person-plus me-1"></i>Add First Customer
         </a>
@@ -167,8 +167,8 @@ require_once "../includes/header.php";
     <!-- Customers Table -->
     <div class="pos-card overflow-hidden shadow-sm">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="customersTable">
-                <thead class="table-light">
+            <table class="table table-pos table-hover align-middle mb-0 rb-tabular" id="customersTable">
+                <thead>
                     <tr>
                         <th style="width: 70px;">ID</th>
                         <th>Customer Name</th>

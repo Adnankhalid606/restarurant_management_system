@@ -249,13 +249,13 @@ require_once "../includes/header.php";
 </div>
 
 <!-- High-Level Financial Performance KPI Cards -->
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 rb-tabular">
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Net Sales Revenue</span>
+                <span class="rb-text-muted small d-block">Net Sales Revenue</span>
                 <span class="fs-4 fw-bold text-success font-monospace">Rs. <?php echo number_format($net_revenue, 2); ?></span>
-                <span class="text-muted small d-block"><?php echo $completed_orders_count; ?> Completed Orders</span>
+                <span class="rb-text-muted small d-block"><?php echo $completed_orders_count; ?> Completed Orders</span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
                 <i class="bi bi-graph-up-arrow fs-4 text-success"></i>
@@ -265,9 +265,9 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Cost of Goods Sold</span>
-                <span class="fs-4 fw-bold text-dark font-monospace">Rs. <?php echo number_format($cogs, 2); ?></span>
-                <span class="text-muted small d-block"><?php echo $consumption_lines_count; ?> Ingredient Usages</span>
+                <span class="rb-text-muted small d-block">Cost of Goods Sold</span>
+                <span class="fs-4 fw-bold rb-text-primary font-monospace">Rs. <?php echo number_format($cogs, 2); ?></span>
+                <span class="rb-text-muted small d-block"><?php echo $consumption_lines_count; ?> Ingredient Usages</span>
             </div>
             <div class="badge-subtle badge-status-completed p-2 rounded">
                 <i class="bi bi-egg-fried fs-4"></i>
@@ -277,9 +277,9 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Gross Profit</span>
+                <span class="rb-text-muted small d-block">Gross Profit</span>
                 <span class="fs-4 fw-bold text-primary font-monospace">Rs. <?php echo number_format($gross_profit, 2); ?></span>
-                <span class="text-muted small d-block">Margin: <?php echo $net_revenue > 0 ? number_format(($gross_profit / $net_revenue) * 100, 1) . '%' : '0.0%'; ?></span>
+                <span class="rb-text-muted small d-block">Margin: <?php echo $net_revenue > 0 ? number_format(($gross_profit / $net_revenue) * 100, 1) . '%' : '0.0%'; ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
                 <i class="bi bi-pie-chart-fill fs-4 text-primary"></i>
@@ -289,11 +289,11 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Net <?php echo $pnl_label; ?></span>
+                <span class="rb-text-muted small d-block">Net <?php echo $pnl_label; ?></span>
                 <span class="fs-4 fw-bold font-monospace <?php echo $pnl_text_class; ?>">
                     Rs. <?php echo number_format($net_operating_profit, 2); ?>
                 </span>
-                <span class="text-muted small d-block"><?php echo $pnl_badge_text; ?></span>
+                <span class="rb-text-muted small d-block"><?php echo $pnl_badge_text; ?></span>
             </div>
             <div class="badge-subtle <?php echo $pnl_badge_class; ?> p-2 rounded">
                 <i class="bi <?php echo $pnl_icon; ?> fs-4"></i>

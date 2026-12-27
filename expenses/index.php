@@ -107,12 +107,12 @@ require_once "../includes/header.php";
 </div>
 
 <!-- Expense Metrics Summary -->
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 rb-tabular">
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Recorded Entries</span>
-                <span class="fs-4 fw-bold text-dark"><?php echo $total_expenses; ?></span>
+                <span class="rb-text-muted small d-block">Recorded Entries</span>
+                <span class="fs-4 fw-bold rb-text-primary"><?php echo $total_expenses; ?></span>
             </div>
             <div class="badge-subtle badge-status-completed p-2 rounded">
                 <i class="bi bi-receipt fs-4"></i>
@@ -122,8 +122,8 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Total Outlay</span>
-                <span class="fs-4 fw-bold text-dark font-monospace">Rs. <?php echo number_format($total_amount, 2); ?></span>
+                <span class="rb-text-muted small d-block">Total Outlay</span>
+                <span class="fs-4 fw-bold rb-text-primary font-monospace">Rs. <?php echo number_format($total_amount, 2); ?></span>
             </div>
             <div class="badge-subtle badge-status-cancelled p-2 rounded">
                 <i class="bi bi-cash-stack fs-4 text-danger"></i>
@@ -133,7 +133,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">This Month (<?php echo date('M Y'); ?>)</span>
+                <span class="rb-text-muted small d-block">This Month (<?php echo date('M Y'); ?>)</span>
                 <span class="fs-4 fw-bold text-primary font-monospace">Rs. <?php echo number_format($current_month_total, 2); ?></span>
             </div>
             <div class="badge-subtle badge-status-preparing p-2 rounded">
@@ -144,8 +144,8 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Active Heads</span>
-                <span class="fs-4 fw-bold text-secondary"><?php echo count($heads_count); ?></span>
+                <span class="rb-text-muted small d-block">Active Heads</span>
+                <span class="fs-4 fw-bold rb-text-muted"><?php echo count($heads_count); ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
                 <i class="bi bi-tags fs-4 text-secondary"></i>
@@ -162,8 +162,8 @@ require_once "../includes/header.php";
             <input type="hidden" name="page" value="1">
             <div class="col-12 col-md-5">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white border-end-0">
-                        <i class="bi bi-search text-muted"></i>
+                    <span class="input-group-text rb-surface-subtle border-end-0">
+                        <i class="bi bi-search rb-text-muted"></i>
                     </span>
                     <input 
                         type="text" 

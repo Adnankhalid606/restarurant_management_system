@@ -176,7 +176,7 @@ require_once "../includes/header.php";
             <span class="pos-card-title">
                 <i class="bi bi-credit-card-2-front text-primary me-2"></i>Salary Disbursements Register
             </span>
-            <span class="badge bg-light text-dark border font-monospace" id="salaryCountBadge">
+            <span class="rb-pill font-monospace" id="salaryCountBadge">
                 <?php echo $total_records; ?> Records
             </span>
         </div>

@@ -146,13 +146,13 @@ require_once "../includes/header.php";
             <span class="pos-card-title">
                 <i class="bi bi-person-badge text-primary me-2"></i>Staff Account Registry
             </span>
-            <span class="badge bg-light text-dark border font-monospace" id="usersCountBadge">
+            <span class="rb-pill font-monospace" id="usersCountBadge">
                 <?php echo $total_users; ?> Total
             </span>
         </div>
         <div class="d-flex align-items-center gap-2" style="min-width: 260px;">
             <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white border-end-0 text-muted">
+                <span class="input-group-text rb-surface-subtle border-end-0 rb-text-muted">
                     <i class="bi bi-search"></i>
                 </span>
                 <input type="text" 

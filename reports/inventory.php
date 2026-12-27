@@ -133,24 +133,24 @@ require_once "../includes/header.php";
         <span class="pos-card-title">
             <i class="bi bi-table text-primary me-2"></i>Raw Material Stock Levels
         </span>
-        <span class="badge bg-light text-dark border">
+        <span class="rb-pill">
             Auto-Sync with Kitchen &amp; Purchases
         </span>
     </div>
     <div class="pos-card-body p-0">
         <?php if ($total_materials === 0) { ?>
             <div class="text-center py-5">
-                <div class="mb-3 text-muted">
+                <div class="mb-3 rb-text-muted">
                     <i class="bi bi-inbox fs-1"></i>
                 </div>
-                <h5 class="fw-semibold text-dark">No Raw Materials Found</h5>
-                <p class="text-muted small mb-0">
+                <h5 class="fw-semibold rb-text-primary">No Raw Materials Found</h5>
+                <p class="rb-text-muted small mb-0">
                     No items exist in the inventory catalogue.
                 </p>
             </div>
         <?php } else { ?>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-pos table-hover align-middle mb-0 rb-tabular">
                     <thead>
                         <tr>
                             <th class="ps-3" style="width: 100px;">Item #</th>
