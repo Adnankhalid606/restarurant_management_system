@@ -57,9 +57,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-$menu_items_list = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, is_available FROM menu_items
+$menu_items_list = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, price, is_available FROM menu_items
     WHERE NOT EXISTS (SELECT 1 FROM recipes WHERE menu_item_id = menu_items.id) ORDER BY name ASC"), MYSQLI_ASSOC);
-$materials_list = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, unit FROM raw_materials ORDER BY name ASC"), MYSQLI_ASSOC);
+$materials_list = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, unit, current_unit_cost FROM raw_materials ORDER BY name ASC"), MYSQLI_ASSOC);
 
 $page_title = "Create Recipe";
 require "form.php";

@@ -15,7 +15,7 @@ require_once "../includes/header.php";
 <div class="page-header-bar">
     <div>
         <h2 class="page-header-title"><?php echo htmlspecialchars($page_title, ENT_QUOTES, "UTF-8"); ?></h2>
-        <p class="page-header-subtitle">Standardize ingredient quantities and raw material deduction per serving</p>
+        <p class="page-header-subtitle">Add what goes into 1 serving. The cost and profit are worked out for you.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
         <a href="index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
@@ -37,206 +37,87 @@ require_once "../includes/header.php";
 <form method="POST" id="recipeForm">
     <?php echo csrf_field(); ?>
     <div class="row g-4">
-        <!-- Main Form Column -->
         <div class="col-12 col-lg-8">
-            <!-- 1. Menu Item / Dish Selection Card -->
-            <div class="pos-card mb-4">
-                <div class="pos-card-header">
-                    <span class="pos-card-title">
-                        <span class="recipe-flow-step-num">1</span>Target Menu Item
-                    </span>
-                    <span class="badge bg-light text-dark border">
-                        Required Dish
-                    </span>
-                </div>
+            <div class="pos-card">
                 <div class="pos-card-body p-4">
                     <?php if ($recipe) { ?>
-                        <div class="fw-semibold fs-5"><?php echo htmlspecialchars($recipe["menu_item_name"], ENT_QUOTES, "UTF-8"); ?></div>
-                        <div class="form-text text-muted small mt-2">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Quantities are for 1 serving. Changes apply to orders completed from now on; stock already deducted stays as it is.
-                        </div>
+                        <h3 class="fs-5 fw-semibold mb-4"><?php echo htmlspecialchars($recipe["menu_item_name"], ENT_QUOTES, "UTF-8"); ?></h3>
                     <?php } else { ?>
-                        <label for="menuItemSelect" class="form-label pos-form-label">
-                            Select Dish / Prepared Item <span class="text-danger">*</span>
-                        </label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white border-end-0">
-                                <i class="bi bi-egg-fried text-muted"></i>
-                            </span>
-                            <select name="menu_item_id" id="menuItemSelect" class="form-select pos-form-control border-start-0" required>
-                                <option value="">Select Menu Item...</option>
-                                <?php foreach ($menu_items_list as $item) { ?>
-                                    <option value="<?php echo $item["id"]; ?>" <?php echo (int) $item["id"] === $menu_item_id ? "selected" : ""; ?>>
-                                        <?php echo htmlspecialchars($item["name"]) . ($item["is_available"] ? "" : " (not available)"); ?>
-                                    </option>
-                                <?php } ?>
-                            </select>
-                        </div>
-                        <div class="form-text text-muted small mt-2">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Only dishes without a recipe are shown. Each recipe defines ingredients for exactly 1 standard serving of this dish.
-                        </div>
+                        <label for="menuItemSelect" class="form-label pos-form-label">Dish <span class="text-danger">*</span></label>
+                        <select name="menu_item_id" id="menuItemSelect" class="form-select pos-form-control" required>
+                            <option value="">Select a dish without a recipe</option>
+                            <?php foreach ($menu_items_list as $item) { ?>
+                                <option value="<?php echo $item["id"]; ?>" data-price="<?php echo $item["price"]; ?>" <?php echo (int) $item["id"] === $menu_item_id ? "selected" : ""; ?>>
+                                    <?php echo htmlspecialchars($item["name"], ENT_QUOTES, "UTF-8") . ($item["is_available"] ? "" : " (not available)"); ?>
+                                </option>
+                            <?php } ?>
+                        </select>
+                        <div class="mb-4"></div>
                     <?php } ?>
-                </div>
-            </div>
 
-            <!-- 2. Ingredients / Raw Materials Builder Card -->
-            <div class="pos-card">
-                <div class="pos-card-header d-flex justify-content-between align-items-center">
-                    <span class="pos-card-title">
-                        <span class="recipe-flow-step-num">2</span>Recipe Ingredients (Bill of Materials)
-                    </span>
-                    <span class="badge bg-light text-primary border">
-                        Multi-Ingredient Formulation
-                    </span>
-                </div>
-                <div class="pos-card-body p-4">
-                    <p class="text-muted small mb-3">
-                        Specify each raw material and the exact portion needed. These quantities will be automatically deducted from inventory when this dish is completed in the Kitchen Display.
-                    </p>
-
-                    <!-- Ingredients List Container -->
-                    <div id="ingredients" class="d-flex flex-column gap-3">
+                    <div class="row gx-2 d-none d-md-flex text-muted small mb-2">
+                        <div class="col-md-5">Ingredient</div>
+                        <div class="col-md-3">Quantity</div>
+                        <div class="col-md-3 text-end">Cost</div>
+                    </div>
+                    <div id="ingredients">
                         <?php foreach ($ingredient_rows as [$row_material_id, $row_quantity]) { ?>
-                        <div class="ingredient-row p-3 rounded border bg-white recipe-ingredient-row">
-                            <div class="row g-2 align-items-center">
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label pos-form-label mb-1">
-                                        Raw Material <span class="text-danger">*</span>
-                                    </label>
-                                    <select name="raw_material_id[]" class="form-select pos-form-control raw-material-select" required onchange="handleMaterialChange(this)">
-                                        <option value="">Select Raw Material</option>
-                                        <?php foreach ($materials_list as $material) { ?>
-                                            <option value="<?php echo $material["id"]; ?>" data-unit="<?php echo htmlspecialchars($material["unit"]); ?>" <?php echo (int) $material["id"] === $row_material_id ? "selected" : ""; ?>>
-                                                <?php echo htmlspecialchars($material["name"]); ?> (<?php echo htmlspecialchars($material["unit"]); ?>)
-                                            </option>
-                                        <?php } ?>
-                                    </select>
+                        <div class="ingredient-row row gx-2 align-items-center py-2 border-top">
+                            <div class="col-12 col-md-5 mb-2 mb-md-0">
+                                <select name="raw_material_id[]" class="form-select pos-form-control raw-material-select" aria-label="Ingredient" required>
+                                    <option value="">Select ingredient</option>
+                                    <?php foreach ($materials_list as $material) { ?>
+                                        <option value="<?php echo $material["id"]; ?>" data-unit="<?php echo htmlspecialchars($material["unit"], ENT_QUOTES, "UTF-8"); ?>" data-rate="<?php echo $material["current_unit_cost"]; ?>" <?php echo (int) $material["id"] === $row_material_id ? "selected" : ""; ?>>
+                                            <?php echo htmlspecialchars($material["name"], ENT_QUOTES, "UTF-8"); ?>
+                                        </option>
+                                    <?php } ?>
+                                </select>
+                            </div>
+                            <div class="col-5 col-md-3">
+                                <div class="input-group flex-nowrap">
+                                    <input type="number" name="quantity[]" step="0.001" min="0.001" class="form-control pos-form-control text-end quantity-input" aria-label="Quantity for 1 serving" placeholder="0" value="<?php echo htmlspecialchars($row_quantity, ENT_QUOTES, "UTF-8"); ?>" required>
+                                    <span class="input-group-text unit-label px-2"></span>
                                 </div>
-                                <div class="col-9 col-md-5">
-                                    <label class="form-label pos-form-label mb-1">
-                                        Quantity Required <span class="text-danger">*</span>
-                                    </label>
-                                    <div class="input-group">
-                                        <input
-                                            type="number"
-                                            name="quantity[]"
-                                            step="0.001"
-                                            min="0.001"
-                                            class="form-control pos-form-control text-end quantity-input"
-                                            placeholder="0.000"
-                                            value="<?php echo htmlspecialchars($row_quantity, ENT_QUOTES, "UTF-8"); ?>"
-                                            required
-                                            oninput="updateIngredientCount()"
-                                        >
-                                        <span class="input-group-text bg-light text-muted unit-label" style="min-width: 68px; justify-content: center; font-size: 0.8rem; font-weight: 600;">
-                                            unit
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="col-3 col-md-1 text-end">
-                                    <label class="form-label pos-form-label mb-1 d-none d-md-block">&nbsp;</label>
-                                    <button 
-                                        type="button" 
-                                        class="btn btn-outline-danger btn-sm w-100 d-flex align-items-center justify-content-center" 
-                                        onclick="removeIngredient(this)" 
-                                        title="Remove Ingredient"
-                                        style="height: 38px;"
-                                    >
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </div>
+                            </div>
+                            <div class="col-5 col-md-3 text-end">
+                                <div class="row-cost fw-semibold text-nowrap">&mdash;</div>
+                                <div class="row-rate text-muted small"></div>
+                            </div>
+                            <div class="col-2 col-md-1 text-end">
+                                <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeIngredient(this)" title="Remove ingredient" aria-label="Remove ingredient"><i class="bi bi-trash"></i></button>
                             </div>
                         </div>
                         <?php } ?>
                     </div>
-
-                    <!-- Add Row Action Button -->
-                    <div class="mt-3">
-                        <button
-                            type="button"
-                            class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
-                            onclick="addIngredient()"
-                        >
-                            <i class="bi bi-plus-circle"></i>
-                            <span>Add Another Ingredient</span>
-                        </button>
-                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm mt-3" onclick="addIngredient()"><i class="bi bi-plus-lg me-1"></i>Add Ingredient</button>
                 </div>
             </div>
         </div>
 
-        <!-- Sidebar / Configuration Summary Column -->
         <div class="col-12 col-lg-4">
-            <!-- Formulation Summary Card -->
-            <div class="pos-card mb-4">
-                <div class="pos-card-header">
-                    <span class="pos-card-title">
-                        <i class="bi bi-clipboard2-check text-primary me-2"></i>Formulation Summary
-                    </span>
-                </div>
-                <div class="pos-card-body p-3">
-                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                        <span class="text-muted small">Configured Ingredients</span>
-                        <span id="ingredientCounter" class="fw-bold text-dark fs-5">1</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                        <span class="text-muted small">Standard Portion</span>
-                        <span class="badge bg-light text-dark border">1 Serving</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                        <span class="text-muted small">Stock Deduction</span>
-                        <span class="badge badge-subtle badge-status-ready">Automatic</span>
-                    </div>
-
-                    <div class="mt-4 d-flex flex-column gap-2">
-                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 shadow-sm">
-                            <i class="bi bi-check2-circle fs-5"></i>
-                            <span><?php echo $recipe ? "Save Changes" : "Create Recipe"; ?></span>
-                        </button>
-                        <a href="index.php" class="btn btn-outline-secondary w-100 py-2">
-                            Cancel
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Inventory Mechanics Guidance Card -->
             <div class="pos-card">
-                <div class="pos-card-header">
-                    <span class="pos-card-title">
-                        <i class="bi bi-diagram-3 text-secondary me-2"></i>Deduction Mechanics
-                    </span>
-                </div>
-                <div class="pos-card-body p-3">
-                    <div class="recipe-flow-card mb-3">
-                        <div class="d-flex align-items-start gap-2 mb-2">
-                            <span class="badge bg-primary text-white rounded-pill px-2">1</span>
-                            <div>
-                                <strong class="small d-block text-dark">Order Taken</strong>
-                                <span class="text-muted" style="font-size: 0.78rem;">Waiter registers order with this menu dish.</span>
-                            </div>
+                <div class="pos-card-body p-4">
+                    <div aria-live="polite">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Recipe cost</span>
+                            <span id="totalCost" class="fw-semibold"></span>
                         </div>
-                        <div class="d-flex align-items-start gap-2 mb-2">
-                            <span class="badge bg-warning text-dark rounded-pill px-2">2</span>
-                            <div>
-                                <strong class="small d-block text-dark">Kitchen Prepares</strong>
-                                <span class="text-muted" style="font-size: 0.78rem;">Kitchen team cooks the meal per standardized BOM.</span>
-                            </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Menu price</span>
+                            <span id="menuPrice" class="fw-semibold" data-price="<?php echo $recipe["price"] ?? ""; ?>"></span>
                         </div>
-                        <div class="d-flex align-items-start gap-2">
-                            <span class="badge bg-success text-white rounded-pill px-2">3</span>
-                            <div>
-                                <strong class="small d-block text-dark">Order Completed</strong>
-                                <span class="text-muted" style="font-size: 0.78rem;">Status update triggers automatic real-time deduction of raw materials.</span>
-                            </div>
+                        <div class="d-flex justify-content-between align-items-baseline border-top pt-3 mt-3">
+                            <span id="profitLabel" class="fw-semibold">Profit</span>
+                            <span class="text-end">
+                                <span id="profit" class="fs-4 fw-bold text-nowrap"></span>
+                                <span id="margin" class="text-muted small d-block"></span>
+                            </span>
                         </div>
+                        <p id="noRate" class="text-danger small mt-2 mb-0" hidden></p>
                     </div>
-                    <div class="text-muted small">
-                        <i class="bi bi-shield-check text-success me-1"></i>
-                        Decimal support up to 3 places (0.001) allows precise gram, millilitre, or fractional portion control.
-                    </div>
+                    <p class="text-muted small mt-3 mb-4">For 1 serving. Rates are the average price you paid for your stock.</p>
+                    <button type="submit" class="btn btn-primary w-100 mb-2"><?php echo $recipe ? "Save Changes" : "Create Recipe"; ?></button>
+                    <a href="index.php" class="btn btn-outline-secondary w-100">Cancel</a>
                 </div>
             </div>
         </div>
@@ -244,71 +125,75 @@ require_once "../includes/header.php";
 </form>
 
 <script>
-function addIngredient() {
-    const ingredients = document.getElementById("ingredients");
-    const firstRow = document.querySelector(".ingredient-row");
-    if (!ingredients || !firstRow) return;
+const ingredients = document.getElementById("ingredients");
+const menuItem = document.getElementById("menuItemSelect");
 
-    const newRow = firstRow.cloneNode(true);
-
-    const select = newRow.querySelector("select");
-    const input = newRow.querySelector("input");
-    const unitLabel = newRow.querySelector(".unit-label");
-
-    if (select) select.value = "";
-    if (input) input.value = "";
-    if (unitLabel) unitLabel.textContent = "unit";
-
-    ingredients.appendChild(newRow);
-    updateIngredientCount();
+function rupees(amount) {
+    return "Rs. " + Math.abs(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function removeIngredient(btn) {
-    const rows = document.querySelectorAll(".ingredient-row");
-    const row = btn.closest(".ingredient-row");
-    if (!row) return;
-
-    if (rows.length > 1) {
-        row.remove();
-    } else {
-        const select = row.querySelector("select");
-        const input = row.querySelector("input");
-        const unitLabel = row.querySelector(".unit-label");
-        if (select) select.value = "";
-        if (input) input.value = "";
-        if (unitLabel) unitLabel.textContent = "unit";
-    }
-    updateIngredientCount();
+function show(id, text) {
+    document.getElementById(id).textContent = text;
 }
 
-function handleMaterialChange(select) {
-    const row = select.closest(".ingredient-row");
-    if (!row) return;
-    const unitLabel = row.querySelector(".unit-label");
-    const selectedOption = select.options[select.selectedIndex];
-    const unit = selectedOption ? (selectedOption.getAttribute("data-unit") || "unit") : "unit";
-    if (unitLabel) {
-        unitLabel.textContent = unit;
-    }
-    updateIngredientCount();
-}
-
-function updateIngredientCount() {
-    const rows = document.querySelectorAll(".ingredient-row");
-    let count = 0;
-    rows.forEach(function (r) {
-        const s = r.querySelector("select");
-        if (s && s.value) {
-            count++;
+function updateCost() {
+    let total = 0, filled = 0, withoutRate = 0;
+    ingredients.querySelectorAll(".ingredient-row").forEach(function (row) {
+        const material = row.querySelector("select").selectedOptions[0];
+        const quantity = Number(row.querySelector("input").value);
+        const rate = Number(material.dataset.rate || 0);
+        const unit = material.dataset.unit || "";
+        const cost = quantity * rate;
+        row.querySelector(".unit-label").textContent = unit || "unit";
+        row.querySelector(".row-rate").textContent = !material.value ? "" : rate > 0 ? rupees(rate) + " / " + unit : "No rate yet";
+        row.querySelector(".row-cost").textContent = material.value && rate > 0 && quantity > 0 ? rupees(cost) : "\u2014";
+        if (material.value && quantity > 0) {
+            filled++;
+            withoutRate += rate > 0 ? 0 : 1;
+            total += cost;
         }
     });
-    const counter = document.getElementById("ingredientCounter");
-    if (counter) {
-        counter.textContent = (count > 0 ? count : rows.length).toString();
-    }
+
+    const price = menuItem ? menuItem.selectedOptions[0].dataset.price : document.getElementById("menuPrice").dataset.price;
+    const known = filled > 0 && withoutRate === 0 && price;
+    const profit = Math.round((Number(price) - total) * 100) / 100;
+    show("totalCost", filled > withoutRate ? rupees(total) : "\u2014");
+    show("menuPrice", price ? rupees(Number(price)) : "\u2014");
+    show("profitLabel", known && profit < 0 ? "Loss" : "Profit");
+    show("profit", known ? rupees(profit) : "\u2014");
+    show("margin", known && Number(price) > 0 ? (Math.abs(profit) / Number(price) * 100).toFixed(1) + "% of the price" : "");
+    document.getElementById("profit").className = "fs-4 fw-bold text-nowrap" + (known ? (profit < 0 ? " text-danger" : " text-success") : "");
+    const noRate = document.getElementById("noRate");
+    noRate.hidden = withoutRate === 0;
+    noRate.textContent = "Ingredients without a rate: " + withoutRate + ". The profit is shown once they have been purchased.";
 }
 
-document.querySelectorAll(".raw-material-select").forEach(handleMaterialChange);
+function clearRow(row) {
+    row.querySelector("select").value = "";
+    row.querySelector("input").value = "";
+}
+
+function addIngredient() {
+    const row = ingredients.querySelector(".ingredient-row").cloneNode(true);
+    clearRow(row);
+    ingredients.appendChild(row);
+    updateCost();
+    row.querySelector("select").focus();
+}
+
+function removeIngredient(button) {
+    const row = button.closest(".ingredient-row");
+    if (ingredients.children.length > 1) {
+        row.remove();
+    } else {
+        clearRow(row);
+    }
+    updateCost();
+}
+
+document.getElementById("recipeForm").addEventListener("input", updateCost);
+window.addEventListener("pageshow", updateCost);
+updateCost();
 </script>
 
 <?php

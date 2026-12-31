@@ -7,7 +7,7 @@ require_once "../includes/recipe-service.php";
 requireRole(["admin"]);
 
 $id = (int) ($_GET["id"] ?? 0);
-$stmt = mysqli_prepare($conn, "SELECT recipes.id, recipes.menu_item_id, menu_items.name AS menu_item_name
+$stmt = mysqli_prepare($conn, "SELECT recipes.id, recipes.menu_item_id, menu_items.name AS menu_item_name, menu_items.price
     FROM recipes JOIN menu_items ON menu_items.id = recipes.menu_item_id WHERE recipes.id = ?");
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
@@ -60,7 +60,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-$materials_list = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, unit FROM raw_materials ORDER BY name ASC"), MYSQLI_ASSOC);
+$materials_list = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, unit, current_unit_cost FROM raw_materials ORDER BY name ASC"), MYSQLI_ASSOC);
 
 $page_title = "Edit Recipe";
 require "form.php";

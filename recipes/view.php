@@ -52,6 +52,7 @@ $sql = "SELECT
             recipe_items.quantity,
             raw_materials.name AS material_name,
             raw_materials.unit,
+            raw_materials.current_unit_cost AS rate,
             uom.symbol AS uom_symbol,
             uom.allow_decimal
 
@@ -63,7 +64,8 @@ $sql = "SELECT
         LEFT JOIN units_of_measure uom
             ON raw_materials.unit_id = uom.id
 
-        WHERE recipe_items.recipe_id = ?";
+        WHERE recipe_items.recipe_id = ?
+        ORDER BY recipe_items.id";
 
 $stmt = mysqli_prepare($conn, $sql);
 
@@ -77,12 +79,19 @@ mysqli_stmt_execute($stmt);
 
 $items = mysqli_stmt_get_result($stmt);
 
-$ingredient_list = [];
-$total_ingredients = 0;
-while ($row = mysqli_fetch_assoc($items)) {
-    $ingredient_list[] = $row;
-    $total_ingredients++;
+$ingredient_list = mysqli_fetch_all($items, MYSQLI_ASSOC);
+
+// Cost and profit of 1 serving at today's rates, for admins only
+$is_admin = ($_SESSION["role"] ?? "") === "admin";
+$price = (float) $recipe["price"];
+$cost = 0.0;
+$without_rate = 0;
+foreach ($ingredient_list as $item) {
+    $cost += $item["quantity"] * $item["rate"];
+    $without_rate += $item["rate"] > 0 ? 0 : 1;
 }
+$cost = round($cost, 2);
+$profit = $ingredient_list && $without_rate === 0 ? round($price - $cost, 2) : null;
 
 $page_title = "Recipe #" . $recipe["id"] . " - " . $recipe["menu_item_name"];
 $active_menu = "recipes";
@@ -95,16 +104,8 @@ require_once "../includes/header.php";
 <!-- Page Header Bar -->
 <div class="page-header-bar">
     <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="badge bg-light text-dark border font-monospace">
-                #REC-<?php echo str_pad($recipe["id"], 3, '0', STR_PAD_LEFT); ?>
-            </span>
-            <span class="badge badge-subtle badge-status-ready">
-                <i class="bi bi-check-circle-fill me-1"></i>Active Formulation
-            </span>
-        </div>
-        <h2 class="page-header-title"><?php echo htmlspecialchars($recipe["menu_item_name"]); ?></h2>
-        <p class="page-header-subtitle">Standard Bill of Materials (BOM) &amp; Kitchen Inventory Deduction Specification</p>
+        <h2 class="page-header-title"><?php echo htmlspecialchars($recipe["menu_item_name"], ENT_QUOTES, "UTF-8"); ?></h2>
+        <p class="page-header-subtitle">Recipe for 1 serving</p>
     </div>
     <div class="d-flex align-items-center gap-2">
         <a href="index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
@@ -113,7 +114,7 @@ require_once "../includes/header.php";
         </a>
         <button type="button" class="btn btn-outline-dark btn-sm d-inline-flex align-items-center gap-1" onclick="window.print()">
             <i class="bi bi-printer"></i>
-            <span>Print BOM</span>
+            <span>Print</span>
         </button>
         <?php if (($_SESSION['role'] ?? '') === 'admin') { ?>
             <a href="edit.php?id=<?php echo $recipe["id"]; ?>" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" title="Edit Recipe">
@@ -132,130 +133,36 @@ require_once "../includes/header.php";
     </div>
 </div>
 
-<!-- Specification Highlights -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="pos-card p-3 d-flex align-items-center justify-content-between">
-            <div>
-                <span class="text-muted small d-block">Dish Price</span>
-                <span class="fs-4 fw-bold text-dark">Rs. <?php echo number_format($recipe["price"], 2); ?></span>
-            </div>
-            <div class="badge-subtle badge-status-completed p-2 rounded">
-                <i class="bi bi-tag-fill fs-4"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="pos-card p-3 d-flex align-items-center justify-content-between">
-            <div>
-                <span class="text-muted small d-block">Total Ingredients</span>
-                <span class="fs-4 fw-bold text-primary"><?php echo $total_ingredients; ?></span>
-            </div>
-            <div class="badge-subtle badge-status-preparing p-2 rounded">
-                <i class="bi bi-basket3 fs-4 text-primary"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="pos-card p-3 d-flex align-items-center justify-content-between">
-            <div>
-                <span class="text-muted small d-block">Standard Portion</span>
-                <span class="fs-4 fw-bold text-dark">1 Serving</span>
-            </div>
-            <div class="badge-subtle badge-status-pending p-2 rounded">
-                <i class="bi bi-pie-chart fs-4"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="pos-card p-3 d-flex align-items-center justify-content-between">
-            <div>
-                <span class="text-muted small d-block">Created On</span>
-                <span class="fs-6 fw-bold text-dark d-block">
-                    <?php echo formatDate($recipe["created_at"]); ?>
-                </span>
-                <span class="text-muted small" style="font-size: 0.75rem;">
-                    <?php echo formatTime($recipe["created_at"]); ?>
-                </span>
-            </div>
-            <div class="badge-subtle badge-status-ready p-2 rounded">
-                <i class="bi bi-calendar-event fs-4 text-success"></i>
-            </div>
-        </div>
-    </div>
-</div>
-
 <div class="row g-4">
-    <!-- Main Column: Bill of Materials Table -->
-    <div class="col-12 col-lg-8">
+    <div class="col-12 <?php echo $is_admin ? "col-lg-8" : ""; ?>">
         <div class="pos-card">
-            <div class="pos-card-header d-flex justify-content-between align-items-center">
-                <span class="pos-card-title">
-                    <i class="bi bi-list-check text-primary me-2"></i>Ingredient Bill of Materials (BOM)
-                </span>
-                <span class="badge bg-light text-dark border">
-                    Per 1 Prepared Portion
-                </span>
-            </div>
             <div class="pos-card-body p-0">
-                <?php if ($total_ingredients === 0) { ?>
-                    <div class="text-center py-5">
-                        <div class="mb-3 text-muted">
-                            <i class="bi bi-slash-circle fs-1 text-warning"></i>
-                        </div>
-                        <h5 class="fw-semibold text-dark">No Ingredients Configured</h5>
-                        <p class="text-muted small mb-0">
-                            This recipe currently contains no raw materials. When orders for this dish are completed, no stock deduction will occur.
-                        </p>
-                    </div>
+                <?php if (!$ingredient_list) { ?>
+                    <p class="text-muted text-center py-5 mb-0">This recipe has no ingredients yet.</p>
                 <?php } else { ?>
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
+                        <table class="table align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th class="ps-3" style="width: 50px;">#</th>
-                                    <th>Raw Material Ingredient</th>
-                                    <th class="text-end" style="width: 140px;">Quantity</th>
-                                    <th style="width: 100px;">Unit</th>
-                                    <th class="pe-3">Inventory Deduction Impact</th>
+                                    <th class="ps-3">Ingredient</th>
+                                    <th class="text-end <?php echo $is_admin ? "" : "pe-3"; ?>">Quantity</th>
+                                    <?php if ($is_admin) { ?>
+                                        <th class="text-end">Rate</th>
+                                        <th class="text-end pe-3">Cost</th>
+                                    <?php } ?>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php 
-                                $idx = 1;
-                                foreach ($ingredient_list as $item) { 
-                                    $unit_label = $item["uom_symbol"] ?? $item["unit"];
-                                    $qty_display = formatQuantityUom($item["quantity"], $item["allow_decimal"] ?? 1);
+                                <?php foreach ($ingredient_list as $item) {
+                                    $unit = htmlspecialchars($item["uom_symbol"] ?? $item["unit"], ENT_QUOTES, "UTF-8");
                                 ?>
                                     <tr>
-                                        <td class="ps-3 text-muted fw-semibold"><?php echo $idx++; ?></td>
-                                        <td>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <div class="p-2 rounded bg-light text-secondary border">
-                                                    <i class="bi bi-box-seam"></i>
-                                                </div>
-                                                <div>
-                                                    <span class="fw-semibold text-dark">
-                                                        <?php echo htmlspecialchars($item["material_name"]); ?>
-                                                    </span>
-                                                    <div class="text-muted small">Standard Kitchen Stock Item</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="text-end font-monospace fw-bold text-dark">
-                                            <?php echo htmlspecialchars($qty_display); ?>
-                                        </td>
-                                        <td>
-                                            <span class="recipe-unit-pill">
-                                                <?php echo htmlspecialchars($unit_label); ?>
-                                            </span>
-                                        </td>
-                                        <td class="pe-3">
-                                            <span class="text-muted small d-inline-flex align-items-center gap-1">
-                                                <i class="bi bi-arrow-down-circle text-primary"></i>
-                                                Deducts <strong><?php echo htmlspecialchars($qty_display); ?> <?php echo htmlspecialchars($unit_label); ?></strong> / order
-                                            </span>
-                                        </td>
+                                        <td class="ps-3 fw-semibold"><?php echo htmlspecialchars($item["material_name"], ENT_QUOTES, "UTF-8"); ?></td>
+                                        <td class="text-end text-nowrap <?php echo $is_admin ? "" : "pe-3"; ?>"><?php echo htmlspecialchars(formatQuantityUom($item["quantity"], $item["allow_decimal"] ?? 1)) . " " . $unit; ?></td>
+                                        <?php if ($is_admin) { ?>
+                                            <td class="text-end text-nowrap text-muted"><?php echo $item["rate"] > 0 ? "Rs. " . number_format((float) $item["rate"], 2) . " / " . $unit : "No rate yet"; ?></td>
+                                            <td class="text-end text-nowrap fw-semibold pe-3"><?php echo $item["rate"] > 0 ? "Rs. " . number_format($item["quantity"] * $item["rate"], 2) : "&mdash;"; ?></td>
+                                        <?php } ?>
                                     </tr>
                                 <?php } ?>
                             </tbody>
@@ -263,94 +170,40 @@ require_once "../includes/header.php";
                     </div>
                 <?php } ?>
             </div>
-            <div class="pos-card-footer bg-light p-3 border-top d-flex justify-content-between align-items-center">
-                <span class="text-muted small">
-                    <i class="bi bi-shield-check text-success me-1"></i>
-                    Quantities adhere to standardized kitchen batch formula
-                </span>
-                <span class="text-muted small">
-                    Showing <strong><?php echo $total_ingredients; ?></strong> raw material <?php echo $total_ingredients === 1 ? 'input' : 'inputs'; ?>
-                </span>
-            </div>
         </div>
     </div>
 
-    <!-- Side Column: Technical Reference & Production Flow -->
-    <div class="col-12 col-lg-4">
-        <!-- Deduction Mechanics Card -->
-        <div class="pos-card mb-4">
-            <div class="pos-card-header">
-                <span class="pos-card-title">
-                    <i class="bi bi-diagram-3 text-secondary me-2"></i>Inventory Auto-Deduction
-                </span>
-            </div>
-            <div class="pos-card-body p-3">
-                <div class="recipe-flow-card mb-3">
-                    <div class="d-flex align-items-start gap-2 mb-2">
-                        <span class="badge bg-primary text-white rounded-pill px-2">1</span>
-                        <div>
-                            <strong class="small d-block text-dark">Order Entry</strong>
-                            <span class="text-muted" style="font-size: 0.78rem;">
-                                Order containing <?php echo htmlspecialchars($recipe["menu_item_name"]); ?> is placed.
-                            </span>
-                        </div>
+    <?php if ($is_admin) { ?>
+        <div class="col-12 col-lg-4">
+            <div class="pos-card">
+                <div class="pos-card-body p-4">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Recipe cost</span>
+                        <span class="fw-semibold"><?php echo $cost > 0 ? "Rs. " . number_format($cost, 2) : "&mdash;"; ?></span>
                     </div>
-                    <div class="d-flex align-items-start gap-2 mb-2">
-                        <span class="badge bg-warning text-dark rounded-pill px-2">2</span>
-                        <div>
-                            <strong class="small d-block text-dark">Kitchen Display</strong>
-                            <span class="text-muted" style="font-size: 0.78rem;">
-                                Ticket displays preparation requirement to kitchen crew.
-                            </span>
-                        </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Menu price</span>
+                        <span class="fw-semibold">Rs. <?php echo number_format($price, 2); ?></span>
                     </div>
-                    <div class="d-flex align-items-start gap-2">
-                        <span class="badge bg-success text-white rounded-pill px-2">3</span>
-                        <div>
-                            <strong class="small d-block text-dark">Status &rarr; Completed</strong>
-                            <span class="text-muted" style="font-size: 0.78rem;">
-                                POS reads this BOM and subtracts <?php echo $total_ingredients; ?> raw materials from current inventory.
-                            </span>
-                        </div>
+                    <div class="d-flex justify-content-between align-items-baseline border-top pt-3 mt-3">
+                        <span class="fw-semibold"><?php echo $profit < 0 ? "Loss" : "Profit"; ?></span>
+                        <span class="text-end">
+                            <?php if ($profit === null) { ?>
+                                <span class="fs-4 fw-bold">&mdash;</span>
+                            <?php } else { ?>
+                                <span class="fs-4 fw-bold text-nowrap <?php echo $profit < 0 ? "text-danger" : "text-success"; ?>">Rs. <?php echo number_format(abs($profit), 2); ?></span>
+                                <?php if ($price > 0) { ?><span class="text-muted small d-block"><?php echo number_format(abs($profit) / $price * 100, 1); ?>% of the price</span><?php } ?>
+                            <?php } ?>
+                        </span>
                     </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 p-2 bg-light rounded border text-muted small">
-                    <i class="bi bi-info-circle text-primary fs-5"></i>
-                    <span>
-                        If order quantity is multiple servings (e.g. 3x), deduction scales proportionally (3 &times; BOM).
-                    </span>
+                    <?php if ($without_rate > 0) { ?>
+                        <p class="text-danger small mt-2 mb-0">Ingredients without a rate: <?php echo $without_rate; ?>. The profit is shown once they have been purchased.</p>
+                    <?php } ?>
+                    <p class="text-muted small mt-3 mb-0">For 1 serving. Rates are the average price you paid for your stock.</p>
                 </div>
             </div>
         </div>
-
-        <!-- Recipe Information Card -->
-        <div class="pos-card">
-            <div class="pos-card-header">
-                <span class="pos-card-title">
-                    <i class="bi bi-info-circle text-primary me-2"></i>Formulation Dossier
-                </span>
-            </div>
-            <div class="pos-card-body p-3">
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <span class="text-muted small">Formula ID</span>
-                    <span class="font-monospace fw-semibold text-dark">#REC-<?php echo $recipe["id"]; ?></span>
-                </div>
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <span class="text-muted small">Dish Name</span>
-                    <span class="fw-semibold text-dark"><?php echo htmlspecialchars($recipe["menu_item_name"]); ?></span>
-                </div>
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <span class="text-muted small">Catalog Price</span>
-                    <span class="fw-semibold text-dark">Rs. <?php echo number_format($recipe["price"], 2); ?></span>
-                </div>
-                <div class="d-flex justify-content-between align-items-center py-2">
-                    <span class="text-muted small">Access Privileges</span>
-                    <span class="badge bg-light text-secondary border">Admin &bull; Kitchen</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <?php } ?>
 </div>
 
 <?php
