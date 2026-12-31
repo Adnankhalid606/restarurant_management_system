@@ -156,6 +156,8 @@ require_once "../includes/header.php";
     </div>
 </div>
 
+<?php require "../includes/shift-notice.php"; ?>
+
 <?php if (isset($_SESSION["flash_success"])) { ?>
     <div class="alert alert-success border py-2 px-3 mb-4 small d-flex align-items-center gap-2">
         <i class="bi bi-check-circle-fill fs-5 flex-shrink-0 text-success"></i>

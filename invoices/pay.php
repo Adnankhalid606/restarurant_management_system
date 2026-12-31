@@ -3,6 +3,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/order-service.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -208,6 +209,10 @@ try {
 
     if (!mysqli_stmt_execute($ins_stmt)) {
         throw new Exception("Failed to record invoice payment receipt: " . mysqli_error($conn));
+    }
+
+    if ($method["classification"] === "Cash") {
+        record_cash_movement($conn, "sale", $payment_amount, $id, $bill["invoice_number"] ?: "#INV-" . $id);
     }
 
     // 7. Check if invoice is now fully settled

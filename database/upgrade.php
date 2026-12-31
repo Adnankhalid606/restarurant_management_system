@@ -120,6 +120,46 @@ mysqli_query($conn, "INSERT IGNORE INTO app_settings (name, value)
 $rate = mysqli_fetch_assoc(mysqli_query($conn, "SELECT value FROM app_settings WHERE name = 'tax_rate'"))['value'];
 echo "Tax rate for new invoices: $rate%\n";
 
+// Cash counter shifts; open_slot is 1 while a shift is open, so only one can be open at a time
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS cash_shifts (
+    id int(11) NOT NULL AUTO_INCREMENT,
+    open_slot tinyint(1) DEFAULT 1,
+    opened_by int(11) NOT NULL,
+    opened_at datetime NOT NULL,
+    opening_cash decimal(10,2) NOT NULL,
+    opening_note varchar(255) NOT NULL DEFAULT '',
+    closed_by int(11) DEFAULT NULL,
+    closed_at datetime DEFAULT NULL,
+    expected_cash decimal(12,2) DEFAULT NULL,
+    counted_cash decimal(10,2) DEFAULT NULL,
+    cash_left decimal(10,2) DEFAULT NULL,
+    closing_note varchar(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_cash_shifts_open (open_slot),
+    KEY idx_cash_shifts_opened_by (opened_by),
+    KEY idx_cash_shifts_closed_by (closed_by),
+    CONSTRAINT fk_cash_shifts_opened_by FOREIGN KEY (opened_by) REFERENCES users (id),
+    CONSTRAINT fk_cash_shifts_closed_by FOREIGN KEY (closed_by) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS cash_movements (
+    id int(11) NOT NULL AUTO_INCREMENT,
+    shift_id int(11) NOT NULL,
+    type enum('sale','refund','supplier','expense','salary','cash_in','cash_out') NOT NULL,
+    amount decimal(10,2) NOT NULL,
+    reference_id int(11) DEFAULT NULL,
+    note varchar(255) NOT NULL DEFAULT '',
+    created_by int(11) DEFAULT NULL,
+    created_at timestamp NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_cash_movements_shift (shift_id),
+    KEY idx_cash_movements_reference (type, reference_id),
+    KEY idx_cash_movements_user (created_by),
+    CONSTRAINT fk_cash_movements_shift FOREIGN KEY (shift_id) REFERENCES cash_shifts (id),
+    CONSTRAINT fk_cash_movements_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+echo "Tables cash_shifts and cash_movements: ready\n";
+
 // The moment an order was completed; older orders take it from their stock deduction
 $column = mysqli_query($conn, "SHOW COLUMNS FROM orders LIKE 'completed_at'");
 if (mysqli_num_rows($column) === 0) {

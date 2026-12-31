@@ -3,6 +3,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/purchase-service.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
 
@@ -54,14 +55,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             throw new RuntimeException("The amount cannot be more than the open balance of Rs. " . number_format(abs($due), 2) . ".");
         }
 
-        $stmt = mysqli_prepare($conn, "SELECT id FROM payment_methods WHERE id = ? AND status = 'active'");
+        $stmt = mysqli_prepare($conn, "SELECT classification FROM payment_methods WHERE id = ? AND status = 'active'");
         mysqli_stmt_bind_param($stmt, "i", $method_id);
         mysqli_stmt_execute($stmt);
-        if (!mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
+        $method = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        if (!$method) {
             throw new RuntimeException("Please select a valid payment method.");
         }
 
         add_purchase_payment($conn, $id, $due > 0 ? $amount : -$amount, $method_id, $notes);
+        if ($method["classification"] === "Cash") {
+            record_cash_movement($conn, "supplier", $due > 0 ? -$amount : $amount, $id, $po_number . ($notes !== "" ? ": $notes" : ""));
+        }
         sync_purchase_payment_status($conn, $id);
         log_activity($conn, $due > 0 ? "supplier paid" : "supplier refund", "purchase", $id, "Rs. " . number_format($amount, 2) . ($notes !== "" ? ". $notes" : ""));
         mysqli_commit($conn);

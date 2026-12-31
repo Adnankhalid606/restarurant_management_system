@@ -3,6 +3,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/purchase-service.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
 
@@ -336,6 +337,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             if ($payment_status === "paid" && $total_amount > 0) {
                 add_purchase_payment($conn, $purchase_id, $total_amount, null, "Paid when the purchase was recorded");
+                if (isset($_POST["from_counter"])) {
+                    record_cash_movement($conn, "supplier", -$total_amount, $purchase_id, "#PO-" . str_pad((string) $purchase_id, 3, "0", STR_PAD_LEFT));
+                }
             }
             sync_purchase_payment_status($conn, $purchase_id);
             log_activity($conn, "created", "purchase", $purchase_id, "Rs. " . number_format($total_amount, 2) . ", $payment_status, $purchase_date");
@@ -467,6 +471,10 @@ require_once "../includes/header.php";
                                     <option value="paid" <?php echo (isset($_POST["payment_status"]) && $_POST["payment_status"] === "paid") ? "selected" : ""; ?>>Paid (Settled Immediately)</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <div class="col-12">
+                            <?php render_counter_checkbox($conn, isset($_POST["from_counter"]), "If paid: the cash came from the cash counter"); ?>
                         </div>
                     </div>
                 </div>

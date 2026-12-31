@@ -3,6 +3,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/salary-service.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
 
@@ -214,7 +215,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $salary_id
         );
 
-        if (mysqli_stmt_execute($stmt)) {
+        mysqli_stmt_execute($stmt);
+        try {
+            if (!$is_already_paid && $posted_payment_status === "paid" && isset($_POST["from_counter"])) {
+                set_counter_payment($conn, "salary", $salary_id, $amount, "Salary of staff #$posted_user_id");
+            }
+        } catch (RuntimeException $e) {
+            mysqli_rollback($conn);
+            if ($e instanceof mysqli_sql_exception) {
+                throw $e;
+            }
+            $error = $e->getMessage();
+        }
+
+        if ($error === "") {
             log_activity($conn, "edited", "salary", $salary_id, sprintf(
                 "Before: Rs. %s, %s, %s. After: Rs. %s, %s, %s",
                 number_format((float) $salary["amount"], 2), $salary["salary_date"], $salary["payment_status"],
@@ -224,8 +238,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["flash_success"] = "Salary record #SAL-" . str_pad($salary_id, 3, '0', STR_PAD_LEFT) . " was successfully updated.";
             header("Location: index.php");
             exit;
-        } else {
-            $error = "Database error while updating staff salary record.";
         }
     }
 }
@@ -378,6 +390,9 @@ require_once "../includes/header.php";
                     <div class="form-check mb-4">
                         <input type="checkbox" class="form-check-input" id="extraPayment" name="extra_payment" value="1" <?php echo isset($_POST["extra_payment"]) ? "checked" : ""; ?>>
                         <label class="form-check-label small" for="extraPayment">Extra payment (advance, bonus or overtime) on top of the regular salary for this period</label>
+                    </div>
+                    <div class="mb-4">
+                        <?php render_counter_checkbox($conn, isset($_POST["from_counter"]), "If paid: the cash came from the cash counter"); ?>
                     </div>
                     <?php } ?>
 

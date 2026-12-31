@@ -88,6 +88,8 @@ require_once "./includes/header.php";
     </div>
 </div>
 
+<?php require "./includes/shift-notice.php"; ?>
+
 <!-- Live Role-Based KPI Strip -->
 <div class="row g-3 mb-4 rb-tabular">
     <?php if ($role === "admin") { ?>

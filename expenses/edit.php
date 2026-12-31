@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
 
@@ -91,7 +92,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
 
             mysqli_begin_transaction($conn);
+            $lock_stmt = mysqli_prepare($conn, "SELECT id FROM expenses WHERE id = ? FOR UPDATE");
+            mysqli_stmt_bind_param($lock_stmt, "i", $id);
+            mysqli_stmt_execute($lock_stmt);
+            if (!mysqli_fetch_assoc(mysqli_stmt_get_result($lock_stmt))) {
+                throw new RuntimeException("This expense was deleted in the meantime.");
+            }
             mysqli_stmt_execute($stmt);
+            set_counter_payment($conn, "expense", $id, isset($_POST["from_counter"]) ? $amount : 0.0, $expense_head . " (changed)");
             log_activity($conn, "edited", "expense", $id, sprintf(
                 "Before: %s, Rs. %s, %s. After: %s, Rs. %s, %s",
                 $expense["expense_head"], number_format((float) $expense["amount"], 2), $expense["expense_date"],
@@ -104,9 +112,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } catch (mysqli_sql_exception $e) {
             mysqli_rollback($conn);
             $error = "Database error while updating expense voucher.";
+        } catch (RuntimeException $e) {
+            mysqli_rollback($conn);
+            $error = $e->getMessage();
         }
     }
 }
+
+$counter_cash = get_reference_cash($conn, ["expense"], $id, get_open_shift($conn));
 
 $page_title = "Edit Expense #" . $expense["id"];
 $active_menu = "expenses";
@@ -266,6 +279,14 @@ require_once "../includes/header.php";
                                 ><?php echo htmlspecialchars($expense["description"] ?? "", ENT_QUOTES, 'UTF-8'); ?></textarea>
                             </div>
                             <div class="form-text text-muted small">Optional particulars, invoice/bill numbers, or notes.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <?php if ($counter_cash["closed"] != 0) { ?>
+                                <div class="form-text text-muted small">Rs. <?php echo number_format(-$counter_cash["closed"], 2); ?> was paid from the cash counter during a shift that is already closed. Changes here do not alter that shift.</div>
+                            <?php } else {
+                                render_counter_checkbox($conn, $error !== "" ? isset($_POST["from_counter"]) : $counter_cash["open"] != 0);
+                            } ?>
                         </div>
                     </div>
                 </div>

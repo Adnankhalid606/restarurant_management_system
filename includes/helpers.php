@@ -131,7 +131,7 @@ if (!function_exists('get_app_base_path')) {
 
         // Fallback using script path deduction
         $script_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
-        $app_dir = preg_replace('#/(auth|bills|invoices|payment-methods|customers|customer-ledger|expenses|inventory|kitchen|menu|orders|purchases|recipes|reports|reservations|activity|salary|settings|supplier-ledger|suppliers|table|users)(/.*)?$#i', '', $script_dir);
+        $app_dir = preg_replace('#/(auth|bills|invoices|payment-methods|customers|customer-ledger|expenses|inventory|kitchen|menu|orders|purchases|recipes|reports|reservations|activity|salary|settings|shifts|supplier-ledger|suppliers|table|users)(/.*)?$#i', '', $script_dir);
         return '/' . trim($app_dir, '/') . '/';
     }
 }

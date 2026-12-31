@@ -9,6 +9,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/order-service.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
 
@@ -89,6 +90,14 @@ try {
             $done = "Rs. " . number_format($amount, 2) . " was refunded to the customer.";
         } else {
             $done = "Payment of Rs. " . number_format($amount, 2) . " was reversed and is due again.";
+        }
+
+        if ($method["classification"] === "Cash") {
+            if ($type === "refund") {
+                record_cash_movement($conn, "refund", -$amount, $id, $note);
+            } elseif (($counted = reverse_cash_payment($conn, $id, $amount, $note)) < $amount) {
+                $done .= " Rs. " . number_format($amount - $counted, 2) . " of it was not entered during the open cash shift, so the cash counter does not change for that part.";
+            }
         }
     }
 

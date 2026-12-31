@@ -160,6 +160,8 @@ $active_menu = "invoices";
 require_once "../includes/header.php";
 ?>
 
+<?php if (!$is_fully_paid) { require "../includes/shift-notice.php"; } ?>
+
 <!-- Page Header Bar (Hidden on print) -->
 <div class="page-header-bar d-print-none">
     <div>

@@ -166,6 +166,12 @@ function isItemActive($key, $script_name, $active_menu) {
                 <i class="bi bi-receipt-cutoff"></i>
                 <span>Invoices</span>
             </a>
+
+            <a href="<?php echo $base_path; ?>shifts/index.php"
+               class="sidebar-link <?php echo isItemActive('shifts', $script_name, $active_menu) ? 'active' : ''; ?>">
+                <i class="bi bi-cash-stack"></i>
+                <span>Cash Shift</span>
+            </a>
         <?php } ?>
 
         <?php if ($role === "admin") { ?>

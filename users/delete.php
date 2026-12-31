@@ -56,16 +56,18 @@ if (is_last_active_admin($conn, $id)) {
 // 3. Check for relational dependencies (orders.waiter_id and salaries.user_id)
 $ref_sql = "SELECT 
             (SELECT COUNT(*) FROM orders WHERE waiter_id = ?) AS order_count,
-            (SELECT COUNT(*) FROM salaries WHERE user_id = ?) AS salary_count";
+            (SELECT COUNT(*) FROM salaries WHERE user_id = ?) AS salary_count,
+            (SELECT COUNT(*) FROM cash_shifts WHERE opened_by = ? OR closed_by = ?) AS shift_count";
 
 $ref_stmt = mysqli_prepare($conn, $ref_sql);
-mysqli_stmt_bind_param($ref_stmt, "ii", $id, $id);
+mysqli_stmt_bind_param($ref_stmt, "iiii", $id, $id, $id, $id);
 mysqli_stmt_execute($ref_stmt);
 $ref_res = mysqli_fetch_assoc(mysqli_stmt_get_result($ref_stmt));
 
 $order_count = (int) ($ref_res["order_count"] ?? 0);
 $salary_count = (int) ($ref_res["salary_count"] ?? 0);
-$total_refs = $order_count + $salary_count;
+$shift_count = (int) ($ref_res["shift_count"] ?? 0);
+$total_refs = $order_count + $salary_count + $shift_count;
 
 if ($total_refs > 0) {
     // Soft-deactivate to maintain relational integrity and audit history
@@ -77,7 +79,7 @@ if ($total_refs > 0) {
         log_activity($conn, "deactivated", "user", $id, $user["name"]);
         mysqli_commit($conn);
 
-        $_SESSION["flash_warning"] = "Staff account '" . $user["name"] . "' has $total_refs historical record(s) ($order_count orders, $salary_count payrolls) and cannot be deleted. The account has been deactivated (suspended) instead.";
+        $_SESSION["flash_warning"] = "Staff account '" . $user["name"] . "' has $total_refs historical record(s) ($order_count orders, $salary_count payrolls, $shift_count cash shifts) and cannot be deleted. The account has been deactivated (suspended) instead.";
     } catch (mysqli_sql_exception $e) {
         mysqli_rollback($conn);
         $_SESSION["flash_error"] = "Database error while deactivating account.";

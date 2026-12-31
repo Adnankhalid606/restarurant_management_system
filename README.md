@@ -100,6 +100,12 @@ Bills are generated for eligible completed/ready orders.
 
 The system tracks bill totals, payment status, and payment timestamps.
 
+### Cash Shift
+
+Cash payments need an open cash shift. An admin or waiter opens it with the cash in the counter and counts the cash when closing.
+
+The system adds up customer payments, refunds, supplier payments, expenses and salaries paid from the counter, and shows whether cash is short or extra.
+
 ### Reports
 
 Administrators can view operational and financial reports including:

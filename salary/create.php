@@ -3,6 +3,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/salary-service.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
 
@@ -151,13 +152,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $posted_description
         );
 
-        if (mysqli_stmt_execute($stmt)) {
-            log_activity($conn, "created", "salary", (int) mysqli_insert_id($conn), "Staff #$posted_user_id, Rs. " . number_format($amount, 2) . ", $posted_salary_type, $posted_salary_date, $posted_payment_status");
+        mysqli_stmt_execute($stmt);
+        $salary_id = (int) mysqli_insert_id($conn);
+        try {
+            if ($posted_payment_status === "paid" && isset($_POST["from_counter"])) {
+                set_counter_payment($conn, "salary", $salary_id, $amount, "Salary of staff #$posted_user_id");
+            }
+        } catch (RuntimeException $e) {
+            mysqli_rollback($conn);
+            if ($e instanceof mysqli_sql_exception) {
+                throw $e;
+            }
+            $error = $e->getMessage();
+        }
+
+        if ($error === "") {
+            log_activity($conn, "created", "salary", $salary_id, "Staff #$posted_user_id, Rs. " . number_format($amount, 2) . ", $posted_salary_type, $posted_salary_date, $posted_payment_status");
             mysqli_commit($conn);
             $_SESSION["flash_success"] = "Salary record of Rs. " . number_format($amount, 2) . " was successfully logged.";
             finish_form("index.php");
-        } else {
-            $error = "Database error while recording staff salary voucher.";
         }
     }
 }
@@ -298,6 +311,10 @@ require_once "../includes/header.php";
                     <div class="form-check mb-4">
                         <input type="checkbox" class="form-check-input" id="extraPayment" name="extra_payment" value="1" <?php echo isset($_POST["extra_payment"]) ? "checked" : ""; ?>>
                         <label class="form-check-label small" for="extraPayment">Extra payment (advance, bonus or overtime) on top of the regular salary for this period</label>
+                    </div>
+
+                    <div class="mb-4">
+                        <?php render_counter_checkbox($conn, isset($_POST["from_counter"]), "If paid: the cash came from the cash counter"); ?>
                     </div>
 
                     <!-- Accounting Guidance Note -->

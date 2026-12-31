@@ -148,6 +148,8 @@ require_once "../includes/header.php";
     </div>
 </div>
 
+<?php require "../includes/shift-notice.php"; ?>
+
 <!-- Orders Table Card -->
 <div class="pos-card">
     <div class="pos-card-header">
