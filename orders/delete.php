@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/order-service.php";
 
 requireRole(["admin"]);
 
@@ -28,7 +29,7 @@ mysqli_begin_transaction($conn);
 
 try {
     // 1. Lock and fetch order details with table and financial status
-    $sql = "SELECT id, table_id, status, payment_status
+    $sql = "SELECT id, table_id, status, payment_status, total_amount
             FROM orders
             WHERE id = ?
             FOR UPDATE";
@@ -81,28 +82,8 @@ try {
         throw new Exception("Cannot delete Order #$id: Associated inventory deduction records exist. Hard deletion is forbidden to preserve stock accounting.");
     }
 
-    // 4. Release table if occupied and no other active order is using it
-    if (!empty($order["table_id"])) {
-        $check_other_orders_sql = "SELECT id FROM orders 
-                                   WHERE table_id = ? 
-                                   AND id != ? 
-                                   AND status IN ('pending', 'preparing', 'ready') 
-                                   LIMIT 1 FOR UPDATE";
-        $check_other_stmt = mysqli_prepare($conn, $check_other_orders_sql);
-        mysqli_stmt_bind_param($check_other_stmt, "ii", $order["table_id"], $id);
-        mysqli_stmt_execute($check_other_stmt);
-        $other_res = mysqli_stmt_get_result($check_other_stmt);
-
-        if (mysqli_num_rows($other_res) === 0) {
-            $sql = "UPDATE restaurant_tables
-                    SET status = 'available'
-                    WHERE id = ? AND status = 'occupied'";
-
-            $stmt = mysqli_prepare($conn, $sql);
-            mysqli_stmt_bind_param($stmt, "i", $order["table_id"]);
-            mysqli_stmt_execute($stmt);
-        }
-    }
+    // 4. Release table if no other order is using it
+    release_order_table($conn, $id);
 
     // 5. Delete order line items
     $sql = "DELETE FROM order_items WHERE order_id = ?";
@@ -115,6 +96,8 @@ try {
     $stmt = mysqli_prepare($conn, $sql);
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
+
+    log_activity($conn, "deleted", "order", $id, "Total Rs. " . number_format((float) $order["total_amount"], 2));
 
     mysqli_commit($conn);
 

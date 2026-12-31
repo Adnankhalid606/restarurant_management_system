@@ -252,7 +252,8 @@ try {
 
         $sql = "SELECT status
                 FROM restaurant_tables
-                WHERE id = ?";
+                WHERE id = ?
+                FOR UPDATE";
 
         $stmt = mysqli_prepare($conn, $sql);
         if (!$stmt) {
@@ -291,27 +292,7 @@ try {
         $old_table_id !== null &&
         $old_table_id !== $new_table_id
     ) {
-
-        $sql = "UPDATE restaurant_tables
-                SET status = 'available'
-                WHERE id = ?";
-
-        $stmt = mysqli_prepare($conn, $sql);
-        if (!$stmt) {
-            error_log("orders/edit.php prepare release old table failed: " . mysqli_error($conn));
-            throw new Exception("A database error occurred while releasing the previous table.");
-        }
-
-        mysqli_stmt_bind_param(
-            $stmt,
-            "i",
-            $old_table_id
-        );
-
-        if (!mysqli_stmt_execute($stmt)) {
-            error_log("orders/edit.php execute release old table failed: " . mysqli_stmt_error($stmt));
-            throw new Exception("A database error occurred while releasing the previous table.");
-        }
+        release_order_table($conn, $id);
     }
 
 
@@ -377,7 +358,7 @@ try {
 
     // Same rules as the kitchen: stock, invoice, wastage and table are updated too
     if ($status_changed) {
-        applyOrderStatusChange($conn, $id, $new_status, true);
+        applyOrderStatusChange($conn, $id, $new_status, true, posted_reason("cancel_reason"));
     }
 
     mysqli_commit($conn);
@@ -570,7 +551,11 @@ require_once "../includes/header.php";
                                     </option>
                                 <?php } ?>
                             </select>
-                            <small class="text-muted d-block mt-1">You can skip the kitchen steps here. Completing deducts stock, creates the invoice and frees the table.</small>
+                            <small class="text-muted d-block mt-1">You can skip the kitchen steps here. Completing deducts stock and creates the invoice. The table becomes free once the bill is paid.</small>
+                            <div id="cancelReasonBox" class="mt-2 d-none">
+                                <label for="cancelReason" class="form-label pos-form-label">Reason for cancelling <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control pos-form-control" id="cancelReason" name="cancel_reason" minlength="3" maxlength="255" placeholder="e.g. customer left, wrong order">
+                            </div>
                         </div>
                     <?php } ?>
 
@@ -593,6 +578,11 @@ require_once "../includes/header.php";
 document.addEventListener('DOMContentLoaded', function () {
     const orderStatus = document.getElementById("orderStatus");
     if (orderStatus) {
+        orderStatus.addEventListener("change", function () {
+            const cancelling = orderStatus.value === "cancelled";
+            document.getElementById("cancelReasonBox").classList.toggle("d-none", !cancelling);
+            document.getElementById("cancelReason").required = cancelling;
+        });
         orderStatus.form.addEventListener("submit", function (event) {
             const warnings = {
                 completed: "Complete this order? Stock will be deducted and the order can no longer be edited.",

@@ -8,6 +8,11 @@ $username = "root";
 $password = "";
 $database = "restaurant_pos";
 
+// Optional own database user; created by database/create-db-user.php and never committed to git
+if (is_file(__DIR__ . "/database.local.php") && !defined("DB_USE_ADMIN")) {
+    require __DIR__ . "/database.local.php";
+}
+
 $conn = mysqli_connect($host, $username, $password, $database);
 
 if (!$conn) {

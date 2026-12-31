@@ -55,6 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $selected = [];
     foreach ((array) ($_POST["quantity"] ?? []) as $menu_item_id => $quantity) {
@@ -97,8 +98,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         mysqli_commit($conn);
 
         $_SESSION["flash_success"] = "Items were added to Order #$id. New total: Rs. " . number_format($new_total, 2) . ".";
-        header("Location: view.php?id=" . $id);
-        exit;
+        finish_form("view.php?id=" . $id);
     } catch (Exception $e) {
         mysqli_rollback($conn);
         $error = $e instanceof mysqli_sql_exception ? "The items could not be saved. Please try again." : $e->getMessage();

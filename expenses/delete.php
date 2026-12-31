@@ -23,10 +23,20 @@ if ($id <= 0) {
     exit;
 }
 
-$check_stmt = mysqli_prepare($conn, "SELECT id FROM expenses WHERE id = ?");
+$reason = posted_reason();
+if ($reason === "") {
+    $_SESSION["error"] = "Please enter a reason for deleting this expense.";
+    header("Location: index.php");
+    exit;
+}
+
+mysqli_begin_transaction($conn);
+$check_stmt = mysqli_prepare($conn, "SELECT * FROM expenses WHERE id = ? FOR UPDATE");
 mysqli_stmt_bind_param($check_stmt, "i", $id);
 mysqli_stmt_execute($check_stmt);
-if (mysqli_num_rows(mysqli_stmt_get_result($check_stmt)) === 0) {
+$expense = mysqli_fetch_assoc(mysqli_stmt_get_result($check_stmt));
+if (!$expense) {
+    mysqli_rollback($conn);
     $_SESSION["error"] = "Record not found or invalid identifier.";
     header("Location: index.php");
     exit;
@@ -45,6 +55,9 @@ mysqli_stmt_bind_param(
 );
 
 mysqli_stmt_execute($stmt);
+log_activity($conn, "deleted", "expense", $id, $expense["expense_head"] . ", Rs. " . number_format((float) $expense["amount"], 2)
+    . ", " . $expense["expense_date"] . ". Reason: " . $reason);
+mysqli_commit($conn);
 
 $_SESSION["flash_success"] = "Operating expense record was successfully deleted.";
 header("Location: index.php");

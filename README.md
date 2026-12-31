@@ -185,6 +185,12 @@ It asks for a name, username, email and password (at least 8 characters). The pa
 C:\xampp\php\php.exe database\upgrade.php
 ```
 
+**Optional, recommended:** let the app use a limited database user instead of `root`. Run this once (to undo it, delete `config\database.local.php`):
+
+```powershell
+C:\xampp\php\php.exe database\create-db-user.php
+```
+
 Visit:
 ```
 http://localhost/restaurant_management_system/

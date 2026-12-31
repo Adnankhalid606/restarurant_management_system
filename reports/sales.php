@@ -4,26 +4,28 @@ require_once "../config/database.php";
 require_once "../includes/role.php";
 
 requireRole(["admin"]);
-$from = $_GET["from"] ?? date("Y-m-01");
-$to = $_GET["to"] ?? date("Y-m-d");
+$from = report_date("from", date("Y-m-01"));
+$to = report_date("to", date("Y-m-d"));
 
 $sql = "
     SELECT
         orders.id,
-        orders.created_at,
+        orders.completed_at,
         customers.name AS customer_name,
         orders.order_type,
         orders.status,
         orders.payment_status,
+        COALESCE(bills.subtotal - bills.discount, orders.total_amount) AS net_sales,
+        COALESCE(bills.tax, 0) AS tax,
         COALESCE(bills.total_amount, orders.total_amount) AS total_amount
     FROM orders
     LEFT JOIN customers
         ON orders.customer_id = customers.id
     LEFT JOIN bills
         ON orders.id = bills.order_id
-    WHERE DATE(orders.created_at) BETWEEN ? AND ?
+    WHERE orders.completed_at >= ? AND orders.completed_at < DATE_ADD(?, INTERVAL 1 DAY)
     AND orders.status = 'completed'
-    ORDER BY orders.created_at DESC
+    ORDER BY orders.completed_at DESC, orders.id DESC
 ";
 
 $stmt = mysqli_prepare($conn, $sql);
@@ -35,6 +37,8 @@ mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
 $total_sales = 0;
+$total_tax = 0;
+$total_billed = 0;
 $total_orders = 0;
 
 $rows = [];
@@ -45,7 +49,9 @@ while ($row = mysqli_fetch_assoc($result)) {
 
     $total_orders++;
 
-    $total_sales += $row["total_amount"];
+    $total_sales += $row["net_sales"];
+    $total_tax += $row["tax"];
+    $total_billed += $row["total_amount"];
 }
 
 $page_title = "Sales Revenue Report";
@@ -146,7 +152,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Gross Sales Revenue</span>
+                <span class="text-muted small d-block">Net Sales (after discount, before tax)</span>
                 <span class="fs-4 fw-bold text-success font-monospace">Rs. <?php echo number_format($total_sales, 2); ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
@@ -212,12 +218,14 @@ require_once "../includes/header.php";
                     <thead>
                         <tr>
                             <th class="ps-3" style="width: 100px;">Order #</th>
-                            <th>Date &amp; Time</th>
+                            <th>Completed</th>
                             <th>Customer</th>
                             <th>Order Type</th>
                             <th>Kitchen Status</th>
                             <th>Payment Status</th>
-                            <th class="text-end pe-3" style="width: 160px;">Total Amount</th>
+                            <th class="text-end">Net Sales</th>
+                            <th class="text-end">Tax</th>
+                            <th class="text-end pe-3">Total Billed</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -234,10 +242,10 @@ require_once "../includes/header.php";
                                 </td>
                                 <td>
                                     <span class="text-dark small d-block">
-                                        <?php echo formatDate($row["created_at"]); ?>
+                                        <?php echo formatDate($row["completed_at"]); ?>
                                     </span>
                                     <span class="text-muted small" style="font-size: 0.75rem;">
-                                        <?php echo formatTime($row["created_at"]); ?>
+                                        <?php echo formatTime($row["completed_at"]); ?>
                                     </span>
                                 </td>
                                 <td>
@@ -274,7 +282,13 @@ require_once "../includes/header.php";
                                         </span>
                                     <?php } ?>
                                 </td>
-                                <td class="text-end pe-3 font-monospace fw-bold text-dark">
+                                <td class="text-end font-monospace fw-bold text-dark">
+                                    Rs. <?php echo number_format((float) $row["net_sales"], 2); ?>
+                                </td>
+                                <td class="text-end font-monospace">
+                                    Rs. <?php echo number_format((float) $row["tax"], 2); ?>
+                                </td>
+                                <td class="text-end pe-3 font-monospace">
                                     Rs. <?php echo number_format($amount, 2); ?>
                                 </td>
                             </tr>
@@ -282,9 +296,15 @@ require_once "../includes/header.php";
                     </tbody>
                     <tfoot class="table-light border-top">
                         <tr>
-                            <td colspan="6" class="text-end fw-bold py-3">Total Reconciled Sales:</td>
-                            <td class="text-end pe-3 py-3 fw-bold text-success font-monospace fs-5">
+                            <td colspan="6" class="text-end fw-bold py-3">Totals:</td>
+                            <td class="text-end py-3 fw-bold text-success font-monospace">
                                 Rs. <?php echo number_format($total_sales, 2); ?>
+                            </td>
+                            <td class="text-end py-3 fw-bold font-monospace">
+                                Rs. <?php echo number_format($total_tax, 2); ?>
+                            </td>
+                            <td class="text-end pe-3 py-3 fw-bold font-monospace">
+                                Rs. <?php echo number_format($total_billed, 2); ?>
                             </td>
                         </tr>
                     </tfoot>

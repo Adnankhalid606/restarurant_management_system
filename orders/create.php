@@ -1,6 +1,7 @@
 <?php
 
 require_once "../includes/role.php";
+require_once "../includes/reservation-service.php";
 require_once "../config/database.php";
 require_once "../includes/order-service.php";
 
@@ -66,6 +67,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $customer_id = !empty($_POST["customer_id"])
         ? (int) $_POST["customer_id"]
@@ -173,33 +175,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($error === "" && $order_type === "dine_in") {
 
-        $today = date("Y-m-d");
-        $current_time = date("H:i:s");
-
-        $sql = "SELECT id
-                FROM reservations
-                WHERE table_id = ?
-                AND reservation_date = ?
-                AND status IN ('pending', 'confirmed')
-                AND reservation_time <= ?
-                AND reservation_end_time > ?";
-
-        $stmt = mysqli_prepare($conn, $sql);
-
-        mysqli_stmt_bind_param(
-            $stmt,
-            "isss",
-            $table_id,
-            $today,
-            $current_time,
-            $current_time
-        );
-
-        mysqli_stmt_execute($stmt);
-
-        $result = mysqli_stmt_get_result($stmt);
-
-        if (mysqli_num_rows($result) > 0) {
+        if (table_is_reserved_now($conn, $table_id)) {
             $error = "This table is currently reserved.";
         }
     }
@@ -325,11 +301,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             mysqli_commit($conn);
 
-            header(
-                "Location: view.php?id=" . $order_id
-            );
-
-            exit;
+            finish_form("view.php?id=" . $order_id);
 
         } catch (Exception $e) {
 

@@ -16,6 +16,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 if (!verify_csrf_token()) {
     csrf_failure_response();
 }
+stop_duplicate_submit();
 
 $id = (int) ($_POST["id"] ?? 0);
 $method_id = (int) ($_POST["payment_method_id"] ?? 0);
@@ -39,25 +40,13 @@ if ($id <= 0) {
     exit;
 }
 
-if ($method_id <= 0) {
-    $_SESSION["error"] = "Please select a valid payment method.";
-    header("Location: " . $redirect_target);
-    exit;
-}
-
-if (!is_numeric($amount_raw) || (float)$amount_raw <= 0) {
-    $_SESSION["error"] = "Payment amount received must be strictly greater than zero.";
+if (!is_numeric($amount_raw) || !is_finite((float) $amount_raw) || (float) $amount_raw < 0) {
+    $_SESSION["error"] = "Please enter a valid payment amount.";
     header("Location: " . $redirect_target);
     exit;
 }
 
 $payment_amount = round((float) $amount_raw, 2);
-
-if ($payment_amount < 0.01) {
-    $_SESSION["error"] = "Payment amount must be at least Rs. 0.01.";
-    header("Location: " . $redirect_target);
-    exit;
-}
 
 // Start database transaction with pessimistic row locking
 mysqli_begin_transaction($conn);
@@ -180,6 +169,7 @@ try {
         }
         if ($discount > 0) {
             log_bill_adjustment($conn, $id, "discount", $discount, $discount_reason);
+            log_activity($conn, "discount", "invoice", $id, "Rs. " . number_format($discount, 2) . ". Reason: $discount_reason");
         }
     }
 
@@ -188,6 +178,18 @@ try {
 
     if ($payment_amount > $remaining_balance) {
         throw new Exception("Payment amount (Rs. " . number_format($payment_amount, 2) . ") exceeds remaining invoice balance (Rs. " . number_format($remaining_balance, 2) . "). Overpayments are strictly prohibited.");
+    }
+
+    // Nothing left to collect (for example a 100% discount): close the invoice without a payment
+    if ($remaining_balance <= 0) {
+        sync_bill_payment_status($conn, $id, (int) $bill["order_id"]);
+        mysqli_commit($conn);
+        $_SESSION["flash_success"] = "Nothing was due on " . ($bill["invoice_number"] ?: "#INV-" . $id) . ", so it is now settled.";
+        finish_form($redirect_target);
+    }
+
+    if ($payment_amount < 0.01) {
+        throw new Exception("Payment amount must be at least Rs. 0.01.");
     }
 
     // 5. Fetch and validate selected payment method (must be active)
@@ -224,28 +226,15 @@ try {
 
     // 7. Check if invoice is now fully settled
     $new_total_paid = round($current_paid + $payment_amount, 2);
-    $is_fully_paid = ($new_total_paid >= $final_invoice_total);
-
-    if ($is_fully_paid) {
-        // Mark bill as paid
-        $upd_status_bill = mysqli_prepare($conn, "UPDATE bills SET payment_status = 'paid', paid_at = NOW() WHERE id = ?");
-        mysqli_stmt_bind_param($upd_status_bill, "i", $id);
-        mysqli_stmt_execute($upd_status_bill);
-
-        // Mark related order as paid
-        $upd_ord = mysqli_prepare($conn, "UPDATE orders SET payment_status = 'paid' WHERE id = ?");
-        mysqli_stmt_bind_param($upd_ord, "i", $bill["order_id"]);
-        mysqli_stmt_execute($upd_ord);
-    }
+    $is_fully_paid = sync_bill_payment_status($conn, $id, (int) $bill["order_id"]);
 
     mysqli_commit($conn);
 
     $inv_ref = !empty($bill["invoice_number"]) ? $bill["invoice_number"] : "#INV-" . $id;
     $remaining_after = round(max(0, $final_invoice_total - $new_total_paid), 2);
     
-    $_SESSION["flash_success"] = "Payment of Rs. " . number_format($payment_amount, 2) . " via " . htmlspecialchars($method["name"]) . " recorded successfully for " . $inv_ref . ($is_fully_paid ? " (Fully Settled)." : " (Remaining Balance: Rs. " . number_format($remaining_after, 2) . ").");
-    header("Location: " . $redirect_target);
-    exit;
+    $_SESSION["flash_success"] = "Payment of Rs. " . number_format($payment_amount, 2) . " via " . $method["name"] . " recorded successfully for " . $inv_ref . ($is_fully_paid ? " (Fully Settled)." : " (Remaining Balance: Rs. " . number_format($remaining_after, 2) . ").");
+    finish_form($redirect_target);
 
 } catch (Exception $e) {
     mysqli_rollback($conn);

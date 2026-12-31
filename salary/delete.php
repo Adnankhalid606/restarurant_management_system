@@ -52,12 +52,18 @@ if ($salary["payment_status"] === "paid") {
 // Delete salary
 $sql = "
     DELETE FROM salaries
-    WHERE id = ?
+    WHERE id = ? AND payment_status = 'unpaid'
 ";
 
 $stmt = mysqli_prepare($conn, $sql);
 mysqli_stmt_bind_param($stmt, "i", $salary_id);
 mysqli_stmt_execute($stmt);
+if (mysqli_stmt_affected_rows($stmt) !== 1) {
+    $_SESSION["error"] = "This salary was paid or removed in the meantime, so it was not deleted.";
+    header("Location: index.php");
+    exit;
+}
+log_activity($conn, "deleted", "salary", $salary_id, "Unpaid, Rs. " . number_format((float) $salary["amount"], 2));
 
 $_SESSION["flash_success"] = "Salary record was successfully deleted.";
 header("Location: index.php");

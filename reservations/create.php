@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/reservation-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -27,146 +28,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         csrf_failure_response();
     }
 
-    $customer_id = (int) ($_POST["customer_id"] ?? 0);
-    $table_id = (int) ($_POST["table_id"] ?? 0);
-    $reservation_date = trim($_POST["reservation_date"] ?? "");
-    $reservation_time = trim($_POST["reservation_time"] ?? "");
-    $reservation_end_time = trim($_POST["reservation_end_time"] ?? "");
-    $guests = (int) ($_POST["guests"] ?? 0);
-    $status = trim($_POST["status"] ?? "pending");
-    $valid_statuses = ["pending", "confirmed", "completed", "cancelled"];
+    stop_duplicate_submit();
 
-    if ($customer_id <= 0) {
-        $error = "Please select a valid customer.";
-    } elseif ($table_id <= 0) {
-        $error = "Please select a valid table.";
-    } elseif (!is_valid_date($reservation_date)) {
-        $error = "Please enter a valid reservation date.";
-    } elseif (strtotime($reservation_date) < strtotime(date('Y-m-d'))) {
-        $error = "Reservation date cannot be in the past.";
-    } elseif (!is_valid_time($reservation_time) || !is_valid_time($reservation_end_time)) {
-        $error = "Please provide valid start and end times.";
-    } elseif ($reservation_end_time <= $reservation_time) {
-        $error = "End time must be after start time.";
-    } elseif ($guests <= 0) {
-        $error = "Number of guests must be at least 1.";
-    } elseif (!in_array($status, $valid_statuses, true)) {
-        $error = "Invalid reservation status.";
-    }
-
+    $error = save_reservation($conn, null);
     if ($error === "") {
-        $cust_stmt = mysqli_prepare($conn, "SELECT id FROM customers WHERE id = ?");
-        mysqli_stmt_bind_param($cust_stmt, "i", $customer_id);
-        mysqli_stmt_execute($cust_stmt);
-
-        if (mysqli_num_rows(mysqli_stmt_get_result($cust_stmt)) === 0) {
-            $error = "Selected customer no longer exists. Please choose another customer.";
-        }
-    }
-
-    if ($error === "") {
-
-        //Check table capacity
-
-
-        $sql = "SELECT capacity
-            FROM restaurant_tables
-            WHERE id = ?";
-
-        $stmt = mysqli_prepare($conn, $sql);
-
-        mysqli_stmt_bind_param(
-            $stmt,
-            "i",
-            $table_id
-        );
-
-        mysqli_stmt_execute($stmt);
-
-        $result = mysqli_stmt_get_result($stmt);
-
-        $table = mysqli_fetch_assoc($result);
-
-        if (!$table) {
-            die("Table not found.");
-        }
-
-        if ($guests > $table["capacity"]) {
-
-            $error = "Number of guests is greater than table capacity.";
-        } else {
-
-            //Check overlapping reservation
-
-
-            $sql = "SELECT id
-                FROM reservations
-
-                WHERE table_id = ?
-
-                AND reservation_date = ?
-
-                AND status IN ('pending', 'confirmed')
-
-                AND reservation_time < ?
-
-                AND reservation_end_time > ?";
-
-            $stmt = mysqli_prepare($conn, $sql);
-
-            mysqli_stmt_bind_param(
-                $stmt,
-                "isss",
-                $table_id,
-                $reservation_date,
-                $reservation_end_time,
-                $reservation_time
-            );
-
-            mysqli_stmt_execute($stmt);
-
-            $result = mysqli_stmt_get_result($stmt);
-
-            if (mysqli_num_rows($result) > 0) {
-
-                $error = "This table is already reserved during this time.";
-            } else {
-
-                //Create reservation
-
-                $sql = "INSERT INTO reservations
-                    (
-                        customer_id,
-                        table_id,
-                        reservation_date,
-                        reservation_time,
-                        reservation_end_time,
-                        guests,
-                        status
-                    )
-
-                    VALUES (?, ?, ?, ?, ?, ?, ?)";
-
-                $stmt = mysqli_prepare($conn, $sql);
-
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    "iisssis",
-                    $customer_id,
-                    $table_id,
-                    $reservation_date,
-                    $reservation_time,
-                    $reservation_end_time,
-                    $guests,
-                    $status
-                );
-
-                mysqli_stmt_execute($stmt);
-
-                header("Location: index.php");
-                exit;
-            }
-        }
+        $_SESSION["flash_success"] = "Reservation was created.";
+        finish_form("index.php");
     }
 }
 
@@ -308,6 +175,7 @@ $posted_status = $_POST["status"] ?? "pending";
                                 value="<?php echo htmlspecialchars($posted_end, ENT_QUOTES, 'UTF-8'); ?>"
                                 required
                             >
+                            <div class="form-text text-muted small">For a booking past midnight enter the next day's time, e.g. 01:00.</div>
                         </div>
 
                         <div class="col-12 col-md-6">

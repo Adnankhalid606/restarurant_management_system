@@ -6,6 +6,12 @@ Options -Indexes
 # Hidden files and folders (.git, .claude, ...) and private project files
 RedirectMatch 404 "(?i)/\.(?!well-known/)"
 RedirectMatch 404 "(?i)/(config|database|includes)(/|$)"
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "same-origin"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+</IfModule>
 <FilesMatch "(?i)\.(sql|md|log|bak|ini|lock|json)$">
     Require all denied
 </FilesMatch>

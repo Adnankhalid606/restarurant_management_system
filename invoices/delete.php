@@ -76,9 +76,11 @@ try {
         throw new Exception("Failed to delete invoice record: " . mysqli_error($conn));
     }
 
+    $inv_num = !empty($bill["invoice_number"]) ? $bill["invoice_number"] : "#" . $id;
+    log_activity($conn, "deleted", "invoice", $id, "Unpaid $inv_num, Rs. " . number_format((float) $bill["total_amount"], 2));
+
     mysqli_commit($conn);
 
-    $inv_num = !empty($bill["invoice_number"]) ? $bill["invoice_number"] : "#" . $id;
     $_SESSION["flash_success"] = "Unpaid Invoice " . htmlspecialchars($inv_num) . " was deleted. You can create it again from the order page.";
     header("Location: index.php");
     exit;

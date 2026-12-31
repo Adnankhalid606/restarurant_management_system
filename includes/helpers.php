@@ -4,6 +4,9 @@ date_default_timezone_set('Asia/Karachi');
 
 const MIN_PASSWORD_LENGTH = 8;
 
+// No page expects a list in the URL, so links like ?q[]=1 are treated as if the value was missing
+$_GET = array_filter($_GET, 'is_string');
+
 /** True only for a real calendar date written as YYYY-MM-DD. */
 function is_valid_date(string $value): bool
 {
@@ -172,7 +175,8 @@ if (!function_exists('csrf_field')) {
      */
     function csrf_field() {
         $token = csrf_token();
-        return '<input type="hidden" name="_csrf_token" value="' . htmlspecialchars($token, ENT_QUOTES, 'UTF-8') . '">';
+        return '<input type="hidden" name="_csrf_token" value="' . htmlspecialchars($token, ENT_QUOTES, 'UTF-8') . '">'
+            . '<input type="hidden" name="_form_id" value="' . bin2hex(random_bytes(8)) . '">';
     }
 }
 
@@ -226,6 +230,65 @@ if (!function_exists('verify_csrf_token')) {
 
         return hash_equals($session_token, $submitted_token);
     }
+}
+
+/**
+ * If this exact form was already saved (double click, page refresh), show the first result
+ * again instead of saving a second record. Call after the CSRF check on pages that create records.
+ */
+function stop_duplicate_submit(): void
+{
+    $form_id = $_POST['_form_id'] ?? '';
+    if (is_string($form_id) && isset($_SESSION['_saved_forms'][$form_id])) {
+        $_SESSION['flash_warning'] = 'This form was already submitted, so it was not saved a second time.';
+        header('Location: ' . $_SESSION['_saved_forms'][$form_id]);
+        exit;
+    }
+}
+
+/** Remember that this form was saved, then go to the result page. */
+function finish_form(string $location): void
+{
+    $form_id = $_POST['_form_id'] ?? '';
+    if (is_string($form_id) && $form_id !== '') {
+        $_SESSION['_saved_forms'][$form_id] = $location;
+        $_SESSION['_saved_forms'] = array_slice($_SESSION['_saved_forms'], -50, null, true);
+    }
+    header('Location: ' . $location);
+    exit;
+}
+
+/** Keep who did what, when and why. Call inside the same transaction as the change itself. */
+function log_activity(mysqli $conn, string $action, string $entity, ?int $entity_id, string $details = ''): void
+{
+    $user_id = (int) ($_SESSION['user_id'] ?? 0) ?: null;
+    $user_name = (string) ($_SESSION['user_name'] ?? 'System');
+    $details = mb_substr($details, 0, 500);
+    $stmt = mysqli_prepare($conn, "INSERT INTO audit_log (user_id, user_name, action, entity, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)");
+    mysqli_stmt_bind_param($stmt, "isssis", $user_id, $user_name, $action, $entity, $entity_id, $details);
+    mysqli_stmt_execute($stmt);
+}
+
+/** True when this is the only active admin left. Call inside a transaction; it locks the admin accounts. */
+function is_last_active_admin(mysqli $conn, int $user_id): bool
+{
+    $admins = mysqli_fetch_all(mysqli_query($conn, "SELECT id FROM users WHERE role = 'admin' AND is_active = 1 FOR UPDATE"), MYSQLI_ASSOC);
+    return array_map('intval', array_column($admins, 'id')) === [$user_id];
+}
+
+/** Reason typed by the user for a cancellation or deletion; empty string when it is missing or too short. */
+function posted_reason(string $key = 'reason'): string
+{
+    $reason = $_POST[$key] ?? '';
+    $reason = is_string($reason) ? mb_substr(trim($reason), 0, 255) : '';
+    return mb_strlen($reason) >= 3 ? $reason : '';
+}
+
+/** Report date from the URL; anything that is not a real date falls back to the default. */
+function report_date(string $key, string $default): string
+{
+    $value = trim($_GET[$key] ?? '');
+    return is_valid_date($value) ? $value : $default;
 }
 
 if (!function_exists('csrf_failure_response')) {

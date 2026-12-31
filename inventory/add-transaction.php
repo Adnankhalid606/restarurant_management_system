@@ -20,6 +20,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $raw_material_id = isset($_POST["raw_material_id"]) ? (int) $_POST["raw_material_id"] : 0;
     $type = trim($_POST["type"] ?? "");
@@ -45,8 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     );
 
     if ($res["success"]) {
-        header("Location: materials.php");
-        exit;
+        finish_form("materials.php");
     } else {
         $error = $res["error"];
     }

@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/salary-service.php";
 
 requireRole(["admin"]);
 
@@ -50,12 +51,13 @@ $sql = "
         name,
         role
     FROM users
-    WHERE role != 'admin'
-    AND is_active = 1
+    WHERE (role != 'admin' AND is_active = 1)
+    OR id = " . (int) $salary["user_id"] . "
     ORDER BY name ASC
 ";
 
 $employees_result = mysqli_query($conn, $sql);
+$is_already_paid = ($salary["payment_status"] === "paid");
 
 $error = "";
 
@@ -79,7 +81,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $posted_payment_status = trim((string) ($_POST["payment_status"] ?? "unpaid"));
     $posted_description = trim((string) ($_POST["description"] ?? ""));
 
-    // 1. Validate employee
+    // A paid salary is a closed record: only its description can still change
+    if ($is_already_paid) {
+        $posted_user_id = (int) $salary["user_id"];
+        $amount_raw = $salary["amount"];
+        $posted_salary_type = $salary["salary_type"];
+        $posted_salary_date = $salary["salary_date"];
+        $posted_payment_status = "paid";
+    }
+
+    // 1. Validate employee (this record's own employee stays valid after leaving, so pending pay can be settled)
     if ($posted_user_id <= 0) {
         $error = "Please select an active employee staff member.";
     } else {
@@ -87,11 +98,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             SELECT id
             FROM users
             WHERE id = ?
-            AND role != 'admin'
-            AND is_active = 1
+            AND ((role != 'admin' AND is_active = 1) OR id = ?)
         ";
         $stmt = mysqli_prepare($conn, $check_emp_sql);
-        mysqli_stmt_bind_param($stmt, "i", $posted_user_id);
+        mysqli_stmt_bind_param($stmt, "ii", $posted_user_id, $salary["user_id"]);
         mysqli_stmt_execute($stmt);
         $employee_result = mysqli_stmt_get_result($stmt);
 
@@ -138,15 +148,29 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please enter a valid disbursement date.";
     }
 
-    // Check existing payment status lock
-    $is_already_paid = ($salary["payment_status"] === "paid");
+    if ($error === "") {
+        mysqli_begin_transaction($conn);
 
-    if ($is_already_paid && $posted_payment_status === "unpaid") {
-        $error = "A settled/paid salary cannot be reverted back to unpaid status.";
-    }
+        // Moving the record to another employee, month or type must not create a second salary for that period
+        $same_period = $posted_user_id === (int) $salary["user_id"]
+            && $posted_salary_type === $salary["salary_type"]
+            && ($posted_salary_date === $salary["salary_date"]
+                || ($posted_salary_type === "monthly" && substr($posted_salary_date, 0, 7) === substr($salary["salary_date"], 0, 7)));
+        if (!$same_period && !isset($_POST["extra_payment"])) {
+            $error = salary_duplicate_error($conn, $posted_user_id, $posted_salary_type, $posted_salary_date, $salary_id);
+        }
 
-    if ($is_already_paid && round((float)$amount_str, 2) !== (float)$salary["amount"]) {
-        $error = "The amount of a settled/paid salary cannot be modified. Financial audit records are locked.";
+        $stmt = mysqli_prepare($conn, "SELECT payment_status FROM salaries WHERE id = ? FOR UPDATE");
+        mysqli_stmt_bind_param($stmt, "i", $salary_id);
+        mysqli_stmt_execute($stmt);
+        $locked_salary = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        if ($error === "" && ($locked_salary["payment_status"] ?? "") !== $salary["payment_status"]) {
+            $error = "This salary was changed by someone else in the meantime. Please open it again.";
+        }
+
+        if ($error !== "") {
+            mysqli_rollback($conn);
+        }
     }
 
     // Update salary if all validations pass
@@ -187,6 +211,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         );
 
         if (mysqli_stmt_execute($stmt)) {
+            log_activity($conn, "edited", "salary", $salary_id, sprintf(
+                "Before: Rs. %s, %s, %s. After: Rs. %s, %s, %s",
+                number_format((float) $salary["amount"], 2), $salary["salary_date"], $salary["payment_status"],
+                number_format($amount, 2), $posted_salary_date, $posted_payment_status
+            ));
+            mysqli_commit($conn);
             $_SESSION["flash_success"] = "Salary record #SAL-" . str_pad($salary_id, 3, '0', STR_PAD_LEFT) . " was successfully updated.";
             header("Location: index.php");
             exit;
@@ -258,7 +288,7 @@ require_once "../includes/header.php";
                             <label class="form-label fw-semibold text-dark">
                                 Employee Staff Member <span class="text-danger">*</span>
                             </label>
-                            <select name="user_id" class="form-select" required>
+                            <select name="user_id" class="form-select" required <?php echo $is_already_paid ? "disabled" : ""; ?>>
                                 <?php 
                                 mysqli_data_seek($employees_result, 0);
                                 while ($row = mysqli_fetch_assoc($employees_result)) { ?>
@@ -267,7 +297,7 @@ require_once "../includes/header.php";
                                     </option>
                                 <?php } ?>
                             </select>
-                            <div class="form-text">Active staff members eligible for payroll.</div>
+                            <div class="form-text"><?php echo $is_already_paid ? "This salary is paid, so only the remarks can be changed." : "Active staff members, and the employee of this record."; ?></div>
                         </div>
 
                         <div class="col-12 col-md-6">
@@ -282,7 +312,7 @@ require_once "../includes/header.php";
                                        min="0.01" 
                                        class="form-control font-monospace fw-bold" 
                                        value="<?php echo htmlspecialchars($posted_amount, ENT_QUOTES, 'UTF-8'); ?>" 
-                                       required>
+                                       required <?php echo $is_already_paid ? "disabled" : ""; ?>>
                             </div>
                             <div class="form-text">Total net wage or disbursement amount.</div>
                         </div>
@@ -293,7 +323,7 @@ require_once "../includes/header.php";
                             <label class="form-label fw-semibold text-dark">
                                 Salary Frequency <span class="text-danger">*</span>
                             </label>
-                            <select name="salary_type" class="form-select" required>
+                            <select name="salary_type" class="form-select" required <?php echo $is_already_paid ? "disabled" : ""; ?>>
                                 <option value="monthly" <?php echo $posted_salary_type === "monthly" ? "selected" : ""; ?>>
                                     Monthly
                                 </option>
@@ -311,14 +341,14 @@ require_once "../includes/header.php";
                                    name="salary_date" 
                                    value="<?php echo htmlspecialchars($posted_salary_date, ENT_QUOTES, 'UTF-8'); ?>" 
                                    class="form-control" 
-                                   required>
+                                   required <?php echo $is_already_paid ? "disabled" : ""; ?>>
                         </div>
 
                         <div class="col-12 col-md-4">
                             <label class="form-label fw-semibold text-dark">
                                 Payment Status <span class="text-danger">*</span>
                             </label>
-                            <select name="payment_status" class="form-select" required>
+                            <select name="payment_status" class="form-select" required <?php echo $is_already_paid ? "disabled" : ""; ?>>
                                 <option value="paid" <?php echo $posted_payment_status === "paid" ? "selected" : ""; ?>>
                                     Paid (Disbursed)
                                 </option>
@@ -338,6 +368,13 @@ require_once "../includes/header.php";
                                   class="form-control" 
                                   placeholder="e.g. Regular monthly wage, overtime compensation, incentive, or advance payout..."><?php echo htmlspecialchars($posted_description, ENT_QUOTES, 'UTF-8'); ?></textarea>
                     </div>
+
+                    <?php if (!$is_already_paid) { ?>
+                    <div class="form-check mb-4">
+                        <input type="checkbox" class="form-check-input" id="extraPayment" name="extra_payment" value="1" <?php echo isset($_POST["extra_payment"]) ? "checked" : ""; ?>>
+                        <label class="form-check-label small" for="extraPayment">Extra payment (advance, bonus or overtime) on top of the regular salary for this period</label>
+                    </div>
+                    <?php } ?>
 
                     <!-- Accounting Guidance Note -->
                     <div class="alert alert-info py-2 px-3 d-flex align-items-center gap-2 mb-4 border-info-subtle">

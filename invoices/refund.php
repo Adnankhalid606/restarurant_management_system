@@ -22,6 +22,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 if (!verify_csrf_token()) {
     csrf_failure_response();
 }
+stop_duplicate_submit();
 
 $id = (int) ($_POST["id"] ?? 0);
 $type = trim((string) ($_POST["type"] ?? ""));
@@ -91,10 +92,12 @@ try {
     }
 
     log_bill_adjustment($conn, $id, $type, $amount, $reason);
+    log_activity($conn, $type, "invoice", $id, "Rs. " . number_format($amount, 2) . ". Reason: $reason");
     sync_bill_payment_status($conn, $id, (int) $bill["order_id"]);
 
     mysqli_commit($conn);
     $_SESSION["flash_success"] = $done;
+    finish_form("view.php?id=" . $id);
 } catch (Exception $e) {
     mysqli_rollback($conn);
     if ($e instanceof mysqli_sql_exception) {

@@ -88,11 +88,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $id
             );
 
+            mysqli_begin_transaction($conn);
             mysqli_stmt_execute($stmt);
+            log_activity($conn, "edited", "expense", $id, sprintf(
+                "Before: %s, Rs. %s, %s. After: %s, Rs. %s, %s",
+                $expense["expense_head"], number_format((float) $expense["amount"], 2), $expense["expense_date"],
+                $expense_head, number_format($amount, 2), $expense_date
+            ));
+            mysqli_commit($conn);
 
             header("Location: index.php");
             exit;
         } catch (mysqli_sql_exception $e) {
+            mysqli_rollback($conn);
             $error = "Database error while updating expense voucher.";
         }
     }
@@ -123,7 +131,7 @@ require_once "../includes/header.php";
             <i class="bi bi-arrow-left"></i>
             <span>Back to Expenses</span>
         </a>
-        <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete Expense #EXP-<?php echo str_pad($expense["id"], 3, '0', STR_PAD_LEFT); ?>?');">
+        <form method="POST" action="delete.php" class="d-inline m-0 p-0" data-confirm="Delete Expense #EXP-<?php echo str_pad($expense["id"], 3, '0', STR_PAD_LEFT); ?>?" data-confirm-title="Delete expense" data-confirm-btn="Delete" data-confirm-reason="reason">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="id" value="<?php echo $expense["id"]; ?>">
             <button type="submit" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1">

@@ -42,10 +42,11 @@ $sql = "
         id,
         purchase_date,
         total_amount,
-        payment_status
+        payment_status,
+        COALESCE((SELECT SUM(amount) FROM purchase_payments WHERE purchase_id = purchases.id), 0) AS paid_amount
     FROM purchases
     WHERE supplier_id = ?
-    ORDER BY purchase_date DESC
+    ORDER BY purchase_date DESC, id DESC
 ";
 
 $stmt = mysqli_prepare($conn, $sql);
@@ -62,15 +63,12 @@ $total_outstanding = 0;
 
 // Calculate totals
 while ($row = mysqli_fetch_assoc($result)) {
+    $row["balance"] = round($row["total_amount"] - $row["paid_amount"], 2);
     $purchases[] = $row;
 
     $total_purchases += $row["total_amount"];
-
-    if ($row["payment_status"] === "paid") {
-        $total_paid += $row["total_amount"];
-    } else {
-        $total_outstanding += $row["total_amount"];
-    }
+    $total_paid += $row["paid_amount"];
+    $total_outstanding += $row["balance"];
 }
 
 $page_title = "Supplier Ledger — " . htmlspecialchars($supplier["name"]);
@@ -118,7 +116,7 @@ require_once "../includes/header.php";
             </span>
         </h2>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         <a href="../suppliers/index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 shadow-sm">
             <i class="bi bi-arrow-left"></i>
             <span>Back to Suppliers</span>
@@ -274,7 +272,9 @@ require_once "../includes/header.php";
                             <th class="ps-3" style="width: 120px;">Purchase #</th>
                             <th>Purchase Date</th>
                             <th>Payment Status</th>
-                            <th class="text-end" style="width: 160px;">Invoice Amount</th>
+                            <th class="text-end">Invoice Amount</th>
+                            <th class="text-end">Paid</th>
+                            <th class="text-end">Balance</th>
                             <th class="text-end pe-3" style="width: 150px;">Action</th>
                         </tr>
                     </thead>
@@ -315,13 +315,19 @@ require_once "../includes/header.php";
                                 <td class="text-end font-monospace fw-bold text-dark">
                                     Rs. <?php echo number_format($amount, 2); ?>
                                 </td>
+                                <td class="text-end font-monospace text-success">
+                                    Rs. <?php echo number_format((float) $row["paid_amount"], 2); ?>
+                                </td>
+                                <td class="text-end font-monospace <?php echo $row["balance"] > 0 ? "text-danger fw-bold" : ""; ?>">
+                                    Rs. <?php echo number_format($row["balance"], 2); ?>
+                                </td>
                                 <td class="text-end pe-3">
                                     <div class="d-inline-flex align-items-center gap-1">
-                                        <?php if ($row["payment_status"] !== "paid") { ?>
+                                        <?php if ($row["balance"] != 0) { ?>
                                             <a href="../purchases/pay.php?id=<?php echo $row["id"]; ?>" 
                                                class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 shadow-sm">
                                                 <i class="bi bi-credit-card"></i>
-                                                <span>Pay</span>
+                                                <span><?php echo $row["balance"] > 0 ? "Pay" : "Refund"; ?></span>
                                             </a>
                                         <?php } else { ?>
                                             <span class="badge bg-light text-success border py-1 px-2">
@@ -340,21 +346,21 @@ require_once "../includes/header.php";
                     </tbody>
                     <tfoot class="table-light border-top">
                         <tr>
-                            <td colspan="3" class="text-end fw-bold py-2">Total Purchases:</td>
+                            <td colspan="5" class="text-end fw-bold py-2">Total Purchases:</td>
                             <td class="text-end py-2 fw-bold text-dark font-monospace">
                                 Rs. <?php echo number_format($total_purchases, 2); ?>
                             </td>
                             <td></td>
                         </tr>
                         <tr>
-                            <td colspan="3" class="text-end fw-bold py-2 text-success">Total Paid:</td>
+                            <td colspan="5" class="text-end fw-bold py-2 text-success">Total Paid:</td>
                             <td class="text-end py-2 fw-bold text-success font-monospace">
                                 Rs. <?php echo number_format($total_paid, 2); ?>
                             </td>
                             <td></td>
                         </tr>
                         <tr class="<?php echo $total_outstanding > 0 ? 'table-danger' : 'table-light'; ?>">
-                            <td colspan="3" class="text-end fw-bold py-3 <?php echo $total_outstanding > 0 ? 'text-danger' : 'text-dark'; ?>">
+                            <td colspan="5" class="text-end fw-bold py-3 <?php echo $total_outstanding > 0 ? 'text-danger' : 'text-dark'; ?>">
                                 Net Outstanding Payable:
                             </td>
                             <td class="text-end py-3 fw-bold <?php echo $total_outstanding > 0 ? 'text-danger' : 'text-success'; ?> font-monospace fs-5">

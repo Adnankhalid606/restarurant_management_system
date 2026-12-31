@@ -45,6 +45,14 @@ if (!$user) {
     exit;
 }
 
+mysqli_begin_transaction($conn);
+if (is_last_active_admin($conn, $id)) {
+    mysqli_rollback($conn);
+    $_SESSION["flash_error"] = "This is the only active admin account, so it cannot be removed.";
+    header("Location: index.php");
+    exit;
+}
+
 // 3. Check for relational dependencies (orders.waiter_id and salaries.user_id)
 $ref_sql = "SELECT 
             (SELECT COUNT(*) FROM orders WHERE waiter_id = ?) AS order_count,
@@ -66,9 +74,12 @@ if ($total_refs > 0) {
         $deact_stmt = mysqli_prepare($conn, $deact_sql);
         mysqli_stmt_bind_param($deact_stmt, "i", $id);
         mysqli_stmt_execute($deact_stmt);
+        log_activity($conn, "deactivated", "user", $id, $user["name"]);
+        mysqli_commit($conn);
 
         $_SESSION["flash_warning"] = "Staff account '" . $user["name"] . "' has $total_refs historical record(s) ($order_count orders, $salary_count payrolls) and cannot be deleted. The account has been deactivated (suspended) instead.";
     } catch (mysqli_sql_exception $e) {
+        mysqli_rollback($conn);
         $_SESSION["flash_error"] = "Database error while deactivating account.";
     }
 } else {
@@ -78,9 +89,12 @@ if ($total_refs > 0) {
         $stmt = mysqli_prepare($conn, $sql);
         mysqli_stmt_bind_param($stmt, "i", $id);
         mysqli_stmt_execute($stmt);
+        log_activity($conn, "deleted", "user", $id, $user["name"]);
+        mysqli_commit($conn);
 
         $_SESSION["flash_success"] = "Staff account '" . $user["name"] . "' (@" . $user["username"] . ") has been permanently removed.";
     } catch (mysqli_sql_exception $e) {
+        mysqli_rollback($conn);
         $_SESSION["flash_error"] = "Database rejected deletion due to linked records.";
     }
 }

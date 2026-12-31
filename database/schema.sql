@@ -158,7 +158,8 @@ CREATE TABLE `orders` (
   `status` enum('pending','preparing','ready','completed','cancelled') NOT NULL DEFAULT 'pending',
   `payment_status` enum('unpaid','paid') NOT NULL DEFAULT 'unpaid',
   `total_amount` decimal(10,2) NOT NULL DEFAULT 0.00,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `completed_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -396,7 +397,9 @@ ALTER TABLE `expenses`
 --
 ALTER TABLE `inventory_transactions`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `raw_material_id` (`raw_material_id`);
+  ADD KEY `raw_material_id` (`raw_material_id`),
+  ADD KEY `idx_inventory_type_created` (`type`,`created_at`),
+  ADD KEY `idx_inventory_reference` (`reference_type`,`reference_id`);
 
 --
 -- Indexes for table `menu_items`
@@ -411,7 +414,9 @@ ALTER TABLE `orders`
   ADD PRIMARY KEY (`id`),
   ADD KEY `customer_id` (`customer_id`),
   ADD KEY `table_id` (`table_id`),
-  ADD KEY `waiter_id` (`waiter_id`);
+  ADD KEY `waiter_id` (`waiter_id`),
+  ADD KEY `idx_orders_status_created` (`status`,`created_at`),
+  ADD KEY `idx_orders_completed_at` (`completed_at`);
 
 --
 -- Indexes for table `order_items`
@@ -736,6 +741,61 @@ CREATE TABLE invoice_adjustments (
   KEY idx_invoice_adjustments_user (created_by),
   CONSTRAINT fk_invoice_adjustments_bill FOREIGN KEY (bill_id) REFERENCES bills (id) ON DELETE CASCADE,
   CONSTRAINT fk_invoice_adjustments_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Activity log, supplier payments and goods returned to suppliers
+--
+CREATE TABLE audit_log (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  user_id int(11) DEFAULT NULL,
+  user_name varchar(100) NOT NULL,
+  action varchar(50) NOT NULL,
+  entity varchar(50) NOT NULL,
+  entity_id int(11) DEFAULT NULL,
+  details varchar(500) NOT NULL DEFAULT '',
+  created_at timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (id),
+  KEY idx_audit_log_entity (entity, entity_id),
+  KEY idx_audit_log_user (user_id),
+  CONSTRAINT fk_audit_log_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE purchase_payments (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  purchase_id int(11) NOT NULL,
+  amount decimal(10,2) NOT NULL,
+  payment_method_id int(11) DEFAULT NULL,
+  payment_date datetime DEFAULT NULL,
+  notes varchar(255) DEFAULT NULL,
+  created_by int(11) DEFAULT NULL,
+  created_at timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (id),
+  KEY idx_purchase_payments_purchase (purchase_id),
+  KEY idx_purchase_payments_method (payment_method_id),
+  KEY idx_purchase_payments_user (created_by),
+  KEY idx_purchase_payments_date (payment_date),
+  CONSTRAINT fk_purchase_payments_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id),
+  CONSTRAINT fk_purchase_payments_method FOREIGN KEY (payment_method_id) REFERENCES payment_methods (id) ON DELETE SET NULL,
+  CONSTRAINT fk_purchase_payments_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE purchase_returns (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  purchase_id int(11) NOT NULL,
+  purchase_item_id int(11) NOT NULL,
+  quantity decimal(10,3) NOT NULL,
+  amount decimal(10,2) NOT NULL,
+  reason varchar(255) NOT NULL,
+  created_by int(11) DEFAULT NULL,
+  created_at timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (id),
+  KEY idx_purchase_returns_purchase (purchase_id),
+  KEY idx_purchase_returns_item (purchase_item_id),
+  KEY idx_purchase_returns_user (created_by),
+  CONSTRAINT fk_purchase_returns_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id),
+  CONSTRAINT fk_purchase_returns_item FOREIGN KEY (purchase_item_id) REFERENCES purchase_items (id),
+  CONSTRAINT fk_purchase_returns_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 COMMIT;
 

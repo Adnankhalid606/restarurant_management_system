@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/purchase-service.php";
 
 requireRole(["admin"]);
 
@@ -26,6 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $supplier_id = (int) ($_POST["supplier_id"] ?? 0);
     $payment_status = trim($_POST["payment_status"] ?? "unpaid");
@@ -155,6 +157,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($error === "") {
+        // Same lock order as orders and returns, so they cannot deadlock
+        usort($items_to_process, fn($a, $b) => $a["raw_material_id"] <=> $b["raw_material_id"]);
         mysqli_begin_transaction($conn);
 
         try {
@@ -328,10 +332,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 mysqli_stmt_execute($stmt);
             }
 
+            if ($payment_status === "paid" && $total_amount > 0) {
+                add_purchase_payment($conn, $purchase_id, $total_amount, null, "Paid when the purchase was recorded");
+            }
+            sync_purchase_payment_status($conn, $purchase_id);
+
             mysqli_commit($conn);
 
-            header("Location: view.php?id=" . $purchase_id);
-            exit;
+            finish_form("view.php?id=" . $purchase_id);
 
         } catch (Exception $exception) {
             mysqli_rollback($conn);

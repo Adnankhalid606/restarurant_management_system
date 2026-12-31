@@ -10,6 +10,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $name = trim($_POST["name"] ?? "");
     $unit_id = (int) ($_POST["unit_id"] ?? 0);
@@ -28,8 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     );
 
     if ($res["success"]) {
-        header("Location: materials.php");
-        exit;
+        finish_form("materials.php");
     } else {
         $error = $res["error"];
     }

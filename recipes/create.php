@@ -28,6 +28,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $menu_item_id = isset($_POST["menu_item_id"]) ? (int) $_POST["menu_item_id"] : 0;
     $raw_material_ids = $_POST["raw_material_id"] ?? [];
@@ -35,6 +36,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($menu_item_id <= 0) {
         $error_message = "Please select a valid menu item.";
+    } elseif (!is_array($raw_material_ids) || !is_array($quantities) || array_filter($raw_material_ids, fn($material) => (int) $material > 0) === []) {
+        $error_message = "Please add at least one ingredient. Without ingredients no stock would be deducted for this dish.";
     } else {
         // Check if recipe already exists for this menu item
         $check_sql = "SELECT id FROM recipes WHERE menu_item_id = ? LIMIT 1";
@@ -91,8 +94,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 mysqli_commit($conn);
 
-                header("Location: view.php?id=" . $recipe_id);
-                exit;
+                finish_form("view.php?id=" . $recipe_id);
             } catch (Exception $error) {
                 mysqli_rollback($conn);
                 $error_message = $error->getMessage();

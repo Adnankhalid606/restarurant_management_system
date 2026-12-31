@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action_status'])) {
     }
 
     $target_status = trim($_POST['action_status']);
-    $res = transitionKitchenOrderStatus($conn, $id, $target_status);
+    $res = transitionKitchenOrderStatus($conn, $id, $target_status, posted_reason("cancel_reason"));
     if ($res['success']) {
         $_SESSION['flash_success'] = $res['message'];
         header("Location: view.php?id=" . $id);
@@ -296,7 +296,7 @@ $status_class = match($order["status"]) {
                 <?php } ?>
 
                 <?php if (in_array($order["status"], ['pending', 'preparing', 'ready'], true)) { ?>
-                    <form method="POST" onsubmit="return confirm('Are you sure you want to cancel Order #<?php echo $id; ?>? This will release the table and remove the order from the kitchen queue. If cooking has started, its ingredients are recorded as wastage.');">
+                    <form method="POST" data-confirm-title="Cancel order" data-confirm-btn="Cancel order" data-confirm-reason="cancel_reason" data-confirm="Cancel Order #<?php echo $id; ?>? This will release the table and remove the order from the kitchen queue. If cooking has started, its ingredients are recorded as wastage.">
                         <?php echo csrf_field(); ?>
                         <input type="hidden" name="action_status" value="cancelled">
                         <button type="submit" class="btn btn-outline-danger btn-sm w-100 py-1 d-flex align-items-center justify-content-center gap-1">

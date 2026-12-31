@@ -57,6 +57,7 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
 
+    log_activity($conn, "deleted", "supplier", $id, $supplier["name"]);
     $_SESSION["flash_success"] = "Supplier '" . $supplier["name"] . "' was removed successfully.";
 } catch (mysqli_sql_exception $e) {
     $_SESSION["error"] = "Database error: Cannot delete supplier due to linked records.";

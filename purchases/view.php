@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/purchase-service.php";
 
 requireRole(["admin"]);
 
@@ -88,6 +89,29 @@ while ($row = mysqli_fetch_assoc($items)) {
     $total_item_count++;
 }
 
+$paid_amount = get_purchase_net_paid($conn, $id);
+$balance = round((float) $purchase["total_amount"] - $paid_amount, 2);
+
+$stmt = mysqli_prepare($conn, "SELECT purchase_payments.*, payment_methods.name AS method_name, users.name AS user_name
+    FROM purchase_payments
+    LEFT JOIN payment_methods ON payment_methods.id = purchase_payments.payment_method_id
+    LEFT JOIN users ON users.id = purchase_payments.created_by
+    WHERE purchase_payments.purchase_id = ? ORDER BY purchase_payments.id");
+mysqli_stmt_bind_param($stmt, "i", $id);
+mysqli_stmt_execute($stmt);
+$payments = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+
+$stmt = mysqli_prepare($conn, "SELECT purchase_returns.*, raw_materials.name AS material_name, users.name AS user_name
+    FROM purchase_returns
+    JOIN purchase_items ON purchase_items.id = purchase_returns.purchase_item_id
+    JOIN raw_materials ON raw_materials.id = purchase_items.raw_material_id
+    LEFT JOIN users ON users.id = purchase_returns.created_by
+    WHERE purchase_returns.purchase_id = ? ORDER BY purchase_returns.id");
+mysqli_stmt_bind_param($stmt, "i", $id);
+mysqli_stmt_execute($stmt);
+$returns = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+$returned_amount = array_sum(array_column($returns, "amount"));
+
 $status_clean = strtolower(trim($purchase["payment_status"] ?? "unpaid"));
 $amount_val = (float)($purchase["total_amount"] ?? 0);
 
@@ -123,7 +147,7 @@ require_once "../includes/header.php";
         <h2 class="page-header-title">Purchase Order: <?php echo htmlspecialchars($purchase["supplier_name"] ?? "Vendor Delivery"); ?></h2>
         <p class="page-header-subtitle">Official procurement receipt, line item breakdown &amp; stock intake record</p>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         <a href="index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
             <i class="bi bi-arrow-left"></i>
             <span>Back to Purchases</span>
@@ -134,10 +158,15 @@ require_once "../includes/header.php";
             <span>Print Invoice</span>
         </button>
 
-        <?php if ($status_clean !== "paid") { ?>
+        <a href="return.php?id=<?php echo $purchase["id"]; ?>" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
+            <i class="bi bi-arrow-return-left"></i>
+            <span>Return Goods</span>
+        </a>
+
+        <?php if ($balance != 0) { ?>
             <a href="pay.php?id=<?php echo $purchase["id"]; ?>" class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 shadow-sm">
                 <i class="bi bi-credit-card"></i>
-                <span>Mark Paid</span>
+                <span><?php echo $balance > 0 ? "Record Payment" : "Record Refund"; ?></span>
             </a>
         <?php } ?>
 
@@ -265,8 +294,14 @@ require_once "../includes/header.php";
                             <?php } ?>
                         </tbody>
                         <tfoot class="table-light border-top">
+                            <?php if ($returned_amount > 0) { ?>
+                                <tr>
+                                    <td colspan="4" class="text-end py-2">Returned to supplier:</td>
+                                    <td class="text-end pe-3 py-2 font-monospace">&minus; Rs. <?php echo number_format($returned_amount, 2); ?></td>
+                                </tr>
+                            <?php } ?>
                             <tr>
-                                <td colspan="4" class="text-end fw-bold py-3">Total Purchase Amount:</td>
+                                <td colspan="4" class="text-end fw-bold py-3">Total Purchase Amount<?php echo $returned_amount > 0 ? " after returns" : ""; ?>:</td>
                                 <td class="text-end pe-3 py-3 fw-bold text-primary font-monospace fs-5">
                                     Rs. <?php echo number_format($amount_val, 2); ?>
                                 </td>
@@ -285,6 +320,52 @@ require_once "../includes/header.php";
                 </span>
             </div>
         </div>
+
+        <?php if ($payments || $returns) { ?>
+            <div class="pos-card mt-4">
+                <div class="pos-card-header">
+                    <span class="pos-card-title"><i class="bi bi-clock-history text-primary me-2"></i>Payments &amp; Returns</span>
+                </div>
+                <div class="pos-card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Date</th>
+                                    <th>What</th>
+                                    <th>By</th>
+                                    <th class="text-end pe-3">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($payments as $payment) { ?>
+                                    <tr>
+                                        <td class="ps-3 small"><?php echo formatDateTime($payment["payment_date"], "Not recorded"); ?></td>
+                                        <td class="small">
+                                            <?php echo (float) $payment["amount"] < 0 ? "Refund from supplier" : "Payment"; ?><?php echo $payment["method_name"] !== null ? " (" . htmlspecialchars($payment["method_name"], ENT_QUOTES, "UTF-8") . ")" : ""; ?>
+                                            <?php if ($payment["notes"] !== null && $payment["notes"] !== "") { ?><div class="text-muted"><?php echo htmlspecialchars($payment["notes"], ENT_QUOTES, "UTF-8"); ?></div><?php } ?>
+                                        </td>
+                                        <td class="small"><?php echo htmlspecialchars($payment["user_name"] ?? "-", ENT_QUOTES, "UTF-8"); ?></td>
+                                        <td class="text-end pe-3 font-monospace">Rs. <?php echo number_format((float) $payment["amount"], 2); ?></td>
+                                    </tr>
+                                <?php } ?>
+                                <?php foreach ($returns as $return) { ?>
+                                    <tr>
+                                        <td class="ps-3 small"><?php echo formatDateTime($return["created_at"]); ?></td>
+                                        <td class="small">
+                                            Returned <?php echo formatQuantityUom($return["quantity"], 1); ?> <?php echo htmlspecialchars($return["material_name"], ENT_QUOTES, "UTF-8"); ?>
+                                            <div class="text-muted"><?php echo htmlspecialchars($return["reason"], ENT_QUOTES, "UTF-8"); ?></div>
+                                        </td>
+                                        <td class="small"><?php echo htmlspecialchars($return["user_name"] ?? "-", ENT_QUOTES, "UTF-8"); ?></td>
+                                        <td class="text-end pe-3 font-monospace">&minus; Rs. <?php echo number_format((float) $return["amount"], 2); ?></td>
+                                    </tr>
+                                <?php } ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        <?php } ?>
     </div>
 
     <!-- Side Column: Supplier & Audit Information -->
@@ -316,6 +397,14 @@ require_once "../includes/header.php";
                     <span class="text-uppercase fw-bold small <?php echo $status_clean === 'paid' ? 'text-success' : 'text-danger'; ?>">
                         <?php echo htmlspecialchars($purchase["payment_status"]); ?>
                     </span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <span class="text-muted small">Paid</span>
+                    <span class="font-monospace small">Rs. <?php echo number_format($paid_amount, 2); ?></span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <span class="text-muted small"><?php echo $balance < 0 ? "Supplier owes you" : "Balance"; ?></span>
+                    <span class="font-monospace small fw-bold">Rs. <?php echo number_format(abs($balance), 2); ?></span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
                     <span class="text-muted small">Purchase Date</span>
@@ -363,7 +452,7 @@ require_once "../includes/header.php";
 
                 <div class="text-muted small">
                     <i class="bi bi-info-circle text-primary me-1"></i>
-                    To reverse inventory changes or correct stock levels, use the Inventory Stock Adjustments module.
+                    To send goods back to the supplier, use Return Goods. For other corrections use Stock Adjustments.
                 </div>
             </div>
         </div>

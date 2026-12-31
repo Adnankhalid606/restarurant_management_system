@@ -23,10 +23,11 @@ if ($id <= 0) {
 }
 
 // Check if table exists
-$check_stmt = mysqli_prepare($conn, "SELECT id FROM restaurant_tables WHERE id = ?");
+$check_stmt = mysqli_prepare($conn, "SELECT id, table_number FROM restaurant_tables WHERE id = ?");
 mysqli_stmt_bind_param($check_stmt, "i", $id);
 mysqli_stmt_execute($check_stmt);
-if (mysqli_num_rows(mysqli_stmt_get_result($check_stmt)) === 0) {
+$deleted = mysqli_fetch_assoc(mysqli_stmt_get_result($check_stmt));
+if (!$deleted) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
     header("Location: index.php");
     exit;
@@ -74,7 +75,7 @@ try {
     $stmt = mysqli_prepare($conn, $sql);
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
-
+    log_activity($conn, "deleted", "table", $id, "Table #" . $deleted["table_number"]);
     $_SESSION["flash_success"] = "Table was successfully deleted.";
 } catch (mysqli_sql_exception $e) {
     $_SESSION["error"] = "Cannot delete table: It is linked to existing records.";

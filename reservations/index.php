@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/reservation-service.php";
 require_once "../includes/pagination.php";
 
 requireRole(["admin", "waiter"]);
@@ -254,7 +255,7 @@ require_once "../includes/header.php";
                                     <i class="bi bi-calendar3 me-1 text-muted"></i><?php echo formatDate($r['reservation_date']); ?>
                                 </div>
                                 <div class="small text-muted">
-                                    <i class="bi bi-clock me-1"></i><?php echo formatTime($r['reservation_time']); ?><?php echo !empty($r['reservation_end_time']) ? ' &ndash; ' . formatTime($r['reservation_end_time']) : ''; ?>
+                                    <i class="bi bi-clock me-1"></i><?php echo formatTime($r['reservation_time']); ?><?php echo !empty($r['reservation_end_time']) ? ' &ndash; ' . formatTime($r['reservation_end_time']) . (reservation_ends_next_day($r) ? ' (next day)' : '') : ''; ?>
                                 </div>
                             </td>
                             <td>

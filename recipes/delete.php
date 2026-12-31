@@ -24,10 +24,11 @@ if ($id <= 0) {
 }
 
 // Check if recipe exists
-$check_stmt = mysqli_prepare($conn, "SELECT id FROM recipes WHERE id = ?");
+$check_stmt = mysqli_prepare($conn, "SELECT recipes.id, menu_items.name FROM recipes JOIN menu_items ON menu_items.id = recipes.menu_item_id WHERE recipes.id = ?");
 mysqli_stmt_bind_param($check_stmt, "i", $id);
 mysqli_stmt_execute($check_stmt);
-if (mysqli_num_rows(mysqli_stmt_get_result($check_stmt)) === 0) {
+$deleted = mysqli_fetch_assoc(mysqli_stmt_get_result($check_stmt));
+if (!$deleted) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
     header("Location: index.php");
     exit;
@@ -53,7 +54,7 @@ try {
     }
 
     mysqli_commit($conn);
-
+    log_activity($conn, "deleted", "recipe", $id, $deleted["name"]);
     $_SESSION["flash_success"] = "Recipe mapping was successfully removed.";
     header("Location: index.php");
     exit;

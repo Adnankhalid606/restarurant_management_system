@@ -12,6 +12,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $table_number = isset($_POST["table_number"]) ? (int) $_POST["table_number"] : 0;
     $capacity = isset($_POST["capacity"]) ? (int) $_POST["capacity"] : 0;
@@ -52,8 +53,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 mysqli_stmt_execute($stmt);
 
-                header("Location: index.php");
-                exit;
+                finish_form("index.php");
             } catch (mysqli_sql_exception $e) {
                 $error = "Database rejected table record: duplicate table number or invalid input.";
             }

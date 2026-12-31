@@ -60,7 +60,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($exists) {
             $error = "Table #$table_number is already assigned to another table record.";
         } else {
+            mysqli_begin_transaction($conn);
             try {
+                $stmt = mysqli_prepare($conn, "SELECT status FROM restaurant_tables WHERE id = ? FOR UPDATE");
+                mysqli_stmt_bind_param($stmt, "i", $id);
+                mysqli_stmt_execute($stmt);
+                $old_status = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))["status"] ?? "";
+
+                // An open order keeps its table occupied
+                $stmt = mysqli_prepare($conn, "SELECT id FROM orders WHERE table_id = ? AND status IN ('pending', 'preparing', 'ready') LIMIT 1");
+                mysqli_stmt_bind_param($stmt, "i", $id);
+                mysqli_stmt_execute($stmt);
+                $open_order = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+                if ($open_order && $status !== "occupied") {
+                    throw new RuntimeException("Order #" . $open_order["id"] . " is still open on this table. Complete, cancel or move that order first.");
+                }
+
                 $sql = "UPDATE restaurant_tables
                         SET table_number = ?, capacity = ?, status = ?
                         WHERE id = ?";
@@ -77,11 +92,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 );
 
                 mysqli_stmt_execute($stmt);
+                if ($status !== $old_status) {
+                    log_activity($conn, "status changed", "table", $id, "Table #$table_number: $old_status to $status");
+                }
+                mysqli_commit($conn);
 
                 header("Location: index.php");
                 exit;
             } catch (mysqli_sql_exception $e) {
+                mysqli_rollback($conn);
                 $error = "Database rejected update: duplicate table number or invalid input.";
+            } catch (RuntimeException $e) {
+                mysqli_rollback($conn);
+                $error = $e->getMessage();
             }
         }
     }

@@ -23,10 +23,11 @@ if ($id <= 0) {
     exit;
 }
 
-$check_stmt = mysqli_prepare($conn, "SELECT id FROM reservations WHERE id = ?");
+$check_stmt = mysqli_prepare($conn, "SELECT id, reservation_date, reservation_time, status FROM reservations WHERE id = ?");
 mysqli_stmt_bind_param($check_stmt, "i", $id);
 mysqli_stmt_execute($check_stmt);
-if (mysqli_num_rows(mysqli_stmt_get_result($check_stmt)) === 0) {
+$deleted = mysqli_fetch_assoc(mysqli_stmt_get_result($check_stmt));
+if (!$deleted) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
     header("Location: index.php");
     exit;
@@ -39,7 +40,7 @@ $sql = "DELETE
 $stmt = mysqli_prepare($conn, $sql);
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
-
+log_activity($conn, "deleted", "reservation", $id, $deleted["reservation_date"] . " " . substr($deleted["reservation_time"], 0, 5) . ", " . $deleted["status"]);
 $_SESSION["flash_success"] = "Table reservation was successfully removed.";
 header("Location: index.php");
 exit;

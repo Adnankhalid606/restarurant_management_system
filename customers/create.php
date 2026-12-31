@@ -12,6 +12,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $name = preg_replace('/\s+/', ' ', trim($_POST["name"] ?? ""));
     $phone = trim($_POST["phone"] ?? "");
@@ -38,8 +39,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             mysqli_stmt_execute($stmt);
 
-            header("Location: index.php");
-            exit;
+            finish_form("index.php");
         } catch (mysqli_sql_exception $e) {
             $error = "Database error while creating customer profile.";
         }

@@ -9,8 +9,8 @@ require_once "../includes/role.php";
 
 requireRole(["admin"]);
 
-$from = $_GET["from"] ?? date("Y-m-01");
-$to = $_GET["to"] ?? date("Y-m-d");
+$from = report_date("from", date("Y-m-01"));
+$to = report_date("to", date("Y-m-d"));
 
 // 1. Customer Receipts (Cash Inflow from settled customer invoices based on payment_date)
 $sales_sql = "
@@ -18,7 +18,7 @@ $sales_sql = "
         COALESCE(SUM(amount), 0) AS total_receipts,
         COUNT(DISTINCT bill_id) AS bill_count
     FROM invoice_payments
-    WHERE DATE(payment_date) BETWEEN ? AND ?
+    WHERE payment_date >= ? AND payment_date < DATE_ADD(?, INTERVAL 1 DAY)
 ";
 $sales_stmt = mysqli_prepare($conn, $sales_sql);
 mysqli_stmt_bind_param($sales_stmt, "ss", $from, $to);
@@ -27,15 +27,13 @@ $sales_res = mysqli_fetch_assoc(mysqli_stmt_get_result($sales_stmt));
 $customer_receipts = (float) $sales_res["total_receipts"];
 $settled_bill_count = (int) $sales_res["bill_count"];
 
-// 2. Supplier Payments (Cash Outflow based on verified purchases.paid_at)
+// 2. Supplier Payments (Cash Outflow; money the supplier gave back is a negative amount)
 $purch_sql = "
     SELECT 
-        COALESCE(SUM(total_amount), 0) AS total_supplier_payments,
-        COUNT(id) AS purchase_count
-    FROM purchases
-    WHERE payment_status = 'paid'
-    AND paid_at IS NOT NULL
-    AND DATE(paid_at) BETWEEN ? AND ?
+        COALESCE(SUM(amount), 0) AS total_supplier_payments,
+        COUNT(DISTINCT purchase_id) AS purchase_count
+    FROM purchase_payments
+    WHERE payment_date >= ? AND payment_date < DATE_ADD(?, INTERVAL 1 DAY)
 ";
 $purch_stmt = mysqli_prepare($conn, $purch_sql);
 mysqli_stmt_bind_param($purch_stmt, "ss", $from, $to);
@@ -44,11 +42,11 @@ $purch_res = mysqli_fetch_assoc(mysqli_stmt_get_result($purch_stmt));
 $supplier_payments = (float) $purch_res["total_supplier_payments"];
 $settled_purchase_count = (int) $purch_res["purchase_count"];
 
-// Count historical purchases marked paid without a paid_at timestamp (disclosure metric)
+// Count historical purchases marked paid without a payment date (disclosure metric)
 $legacy_purch_sql = "
-    SELECT COUNT(*) AS legacy_count, COALESCE(SUM(total_amount), 0) AS legacy_total
-    FROM purchases
-    WHERE payment_status = 'paid' AND paid_at IS NULL
+    SELECT COUNT(*) AS legacy_count, COALESCE(SUM(amount), 0) AS legacy_total
+    FROM purchase_payments
+    WHERE payment_date IS NULL
 ";
 $legacy_purch_res = mysqli_fetch_assoc(mysqli_query($conn, $legacy_purch_sql));
 $legacy_purch_count = (int) $legacy_purch_res["legacy_count"];
@@ -62,7 +60,7 @@ $salary_sql = "
     FROM salaries
     WHERE payment_status = 'paid'
     AND disbursed_at IS NOT NULL
-    AND DATE(disbursed_at) BETWEEN ? AND ?
+    AND disbursed_at >= ? AND disbursed_at < DATE_ADD(?, INTERVAL 1 DAY)
 ";
 $salary_stmt = mysqli_prepare($conn, $salary_sql);
 mysqli_stmt_bind_param($salary_stmt, "ss", $from, $to);

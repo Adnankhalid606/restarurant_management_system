@@ -51,7 +51,7 @@ if ($order_id <= 0 || empty($target_status)) {
     exit;
 }
 
-$result = transitionKitchenOrderStatus($conn, $order_id, $target_status);
+$result = transitionKitchenOrderStatus($conn, $order_id, $target_status, mb_substr(trim((string) ($input_json['reason'] ?? $_POST['reason'] ?? '')), 0, 255));
 
 if (!$result['success']) {
     http_response_code(422);

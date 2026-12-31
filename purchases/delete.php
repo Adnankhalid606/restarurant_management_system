@@ -70,6 +70,8 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
 
+    log_activity($conn, "deleted", "purchase", $id, "Unpaid, Rs. " . number_format((float) $purchase["total_amount"], 2));
+
     mysqli_commit($conn);
     $_SESSION["flash_success"] = "Purchase #PO-" . str_pad($id, 3, '0', STR_PAD_LEFT) . " was successfully deleted.";
     header("Location: index.php");

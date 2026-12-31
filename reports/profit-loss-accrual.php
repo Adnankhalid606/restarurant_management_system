@@ -10,12 +10,8 @@ require_once "../includes/role.php";
 
 requireRole(["admin"]);
 
-$from_raw = trim($_GET["from"] ?? "");
-$to_raw = trim($_GET["to"] ?? "");
-$from_dt = DateTime::createFromFormat('Y-m-d', $from_raw);
-$to_dt = DateTime::createFromFormat('Y-m-d', $to_raw);
-$from = ($from_dt && $from_dt->format('Y-m-d') === $from_raw) ? $from_raw : date("Y-m-01");
-$to = ($to_dt && $to_dt->format('Y-m-d') === $to_raw) ? $to_raw : date("Y-m-d");
+$from = report_date("from", date("Y-m-01"));
+$to = report_date("to", date("Y-m-d"));
 
 // 1. REVENUE RECOGNITION (Completed orders within period)
 // Accrual Revenue Principles:
@@ -34,7 +30,7 @@ $rev_sql = "
     FROM orders
     LEFT JOIN bills ON orders.id = bills.order_id
     WHERE orders.status = 'completed'
-    AND DATE(orders.created_at) BETWEEN ? AND ?
+    AND orders.completed_at >= ? AND orders.completed_at < DATE_ADD(?, INTERVAL 1 DAY)
 ";
 $rev_stmt = mysqli_prepare($conn, $rev_sql);
 mysqli_stmt_bind_param($rev_stmt, "ss", $from, $to);
@@ -56,7 +52,7 @@ $total_discounts        = round($billed_discounts, 2);
 $net_revenue            = round($billed_net_revenue + $unbilled_revenue, 2);
 
 // 2. COST OF GOODS SOLD (COGS)
-// Measured by inventory consumption transactions for orders created during the period.
+// Measured by inventory consumption transactions for orders completed during the period.
 $cogs_sql = "
     SELECT 
         COALESCE(SUM(it.total_cost), 0) AS total_cogs,
@@ -65,7 +61,7 @@ $cogs_sql = "
     FROM inventory_transactions it
     WHERE it.type = 'consumption'
     AND it.reference_type = 'order'
-    AND DATE(it.created_at) BETWEEN ? AND ?
+    AND it.created_at >= ? AND it.created_at < DATE_ADD(?, INTERVAL 1 DAY)
 ";
 $cogs_stmt = mysqli_prepare($conn, $cogs_sql);
 mysqli_stmt_bind_param($cogs_stmt, "ss", $from, $to);
@@ -86,7 +82,7 @@ $waste_sql = "
     FROM inventory_transactions
     WHERE type = 'adjustment_out'
     AND adjustment_reason IN ($wastage_placeholders)
-    AND DATE(created_at) BETWEEN ? AND ?
+    AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
 ";
 $waste_stmt = mysqli_prepare($conn, $waste_sql);
 $waste_types = str_repeat("s", count($wastage_reasons)) . "ss";

@@ -24,10 +24,11 @@ if ($id <= 0) {
 }
 
 // Check if customer exists
-$cust_stmt = mysqli_prepare($conn, "SELECT id FROM customers WHERE id = ?");
+$cust_stmt = mysqli_prepare($conn, "SELECT id, name FROM customers WHERE id = ?");
 mysqli_stmt_bind_param($cust_stmt, "i", $id);
 mysqli_stmt_execute($cust_stmt);
-if (mysqli_num_rows(mysqli_stmt_get_result($cust_stmt)) === 0) {
+$deleted = mysqli_fetch_assoc(mysqli_stmt_get_result($cust_stmt));
+if (!$deleted) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
     header("Location: index.php");
     exit;
@@ -63,7 +64,7 @@ $sql = "DELETE FROM customers WHERE id = ?";
 $stmt = mysqli_prepare($conn, $sql);
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
-
+log_activity($conn, "deleted", "customer", $id, $deleted["name"]);
 $_SESSION["flash_success"] = "Customer was successfully deleted.";
 header("Location: index.php");
 exit;

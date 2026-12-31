@@ -224,9 +224,12 @@ $total_active = count($active_orders);
                     This will remove the ticket from the active kitchen workflow and release any associated dining table.
                     If cooking has started, its ingredients are recorded as wastage.
                 </div>
-                <div class="small text-muted" id="cancelOrderMetaText">
+                <div class="small text-muted mb-3" id="cancelOrderMetaText">
                     Customer: Walk-in &bull; Dine-in
                 </div>
+                <label for="kdsCancelReason" class="form-label pos-form-label">Reason for cancelling <span class="text-danger">*</span></label>
+                <input type="text" class="form-control pos-form-control" id="kdsCancelReason" minlength="3" maxlength="255" placeholder="e.g. customer left, wrong order">
+                <div class="invalid-feedback">Please enter a reason (at least 3 letters).</div>
             </div>
             <div class="modal-footer border-top">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
@@ -359,7 +362,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Perform Async Status Update
-    function executeStatusTransition(orderId, targetStatus, triggerBtn) {
+    function executeStatusTransition(orderId, targetStatus, triggerBtn, reason = '') {
         const ticket = document.getElementById(`kds-ticket-${orderId}`);
         if (ticket && ticket.dataset.transitioning === '1') {
             return;
@@ -387,6 +390,7 @@ document.addEventListener('DOMContentLoaded', function() {
             body: JSON.stringify({
                 order_id: orderId,
                 status: targetStatus,
+                reason: reason,
                 _csrf_token: csrfToken
             })
         })
@@ -470,6 +474,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const metaText = document.getElementById('cancelOrderMetaText');
             if (metaText) metaText.textContent = `Customer: ${cust} • ${table}`;
 
+            const reasonInput = document.getElementById('kdsCancelReason');
+            reasonInput.value = '';
+            reasonInput.classList.remove('is-invalid');
             if (cancelModalInstance) {
                 cancelModalInstance.show();
             }
@@ -481,6 +488,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if (confirmCancelBtn) {
         confirmCancelBtn.addEventListener('click', function() {
             if (!activeCancelOrderId) return;
+            const reasonInput = document.getElementById('kdsCancelReason');
+            const reason = reasonInput.value.trim();
+            if (reason.length < 3) {
+                reasonInput.classList.add('is-invalid');
+                reasonInput.focus();
+                return;
+            }
             const orderIdToCancel = activeCancelOrderId;
             activeCancelOrderId = null;
 
@@ -491,7 +505,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const ticket = document.getElementById(`kds-ticket-${orderIdToCancel}`);
             const cancelTrigger = ticket ? ticket.querySelector('.kds-cancel-trigger') : null;
 
-            executeStatusTransition(orderIdToCancel, 'cancelled', cancelTrigger);
+            executeStatusTransition(orderIdToCancel, 'cancelled', cancelTrigger, reason);
         });
     }
 });

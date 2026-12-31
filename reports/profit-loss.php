@@ -5,15 +5,15 @@ require_once "../includes/role.php";
 
 requireRole(["admin"]);
 
-$from = $_GET["from"] ?? date("Y-m-01");
-$to = $_GET["to"] ?? date("Y-m-d");
+$from = report_date("from", date("Y-m-01"));
+$to = report_date("to", date("Y-m-d"));
 
 $sales_sql = "
-    SELECT COALESCE(SUM(COALESCE(bills.total_amount, orders.total_amount)), 0) AS total_sales
+    SELECT COALESCE(SUM(COALESCE(bills.subtotal - bills.discount, orders.total_amount)), 0) AS total_sales
     FROM orders
     LEFT JOIN bills
         ON orders.id = bills.order_id
-    WHERE DATE(orders.created_at) BETWEEN ? AND ?
+    WHERE orders.completed_at >= ? AND orders.completed_at < DATE_ADD(?, INTERVAL 1 DAY)
     AND orders.status = 'completed'
 ";
 
@@ -160,6 +160,15 @@ require_once "../includes/header.php";
     </div>
 </div>
 
+<div class="alert alert-info border py-2 px-3 mb-4 small d-flex align-items-center gap-2">
+    <i class="bi bi-info-circle fs-5 flex-shrink-0"></i>
+    <div>
+        This is a quick summary: it counts everything you <strong>bought</strong> in the period as cost, even if it is still in stock.
+        For the real profit, based on the ingredients actually used, open the
+        <a href="profit-loss-accrual.php?from=<?php echo urlencode($from); ?>&amp;to=<?php echo urlencode($to); ?>">Accrual Profit &amp; Loss</a>.
+    </div>
+</div>
+
 <!-- Date Filter Form Card -->
 <div class="pos-card mb-4 d-print-none">
     <div class="pos-card-body p-3">
@@ -209,7 +218,7 @@ require_once "../includes/header.php";
     <div class="col-6 col-md-3">
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
-                <span class="text-muted small d-block">Gross Sales Revenue</span>
+                <span class="text-muted small d-block">Net Sales (before tax)</span>
                 <span class="fs-4 fw-bold text-success font-monospace">Rs. <?php echo number_format($total_sales, 2); ?></span>
             </div>
             <div class="badge-subtle badge-status-ready p-2 rounded">
@@ -282,7 +291,7 @@ require_once "../includes/header.php";
                 <div class="pnl-row ps-4">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-receipt text-muted"></i>
-                        <span>Completed Orders &amp; Billed Sales</span>
+                        <span>Completed Orders (after discount, tax not included)</span>
                     </div>
                     <span class="font-monospace fw-semibold text-success fs-6">
                         + Rs. <?php echo number_format($total_sales, 2); ?>
@@ -292,7 +301,7 @@ require_once "../includes/header.php";
                 <!-- 2. Cost of Goods Sold (Purchases) -->
                 <div class="pnl-row bg-light border-top">
                     <div>
-                        <strong class="text-dark">2. Cost of Materials &amp; Purchases (COGS)</strong>
+                        <strong class="text-dark">2. Material Purchases</strong>
                         <div class="text-muted small">Direct procurement expenditure for inventory ingredients &amp; raw materials</div>
                     </div>
                     <div>

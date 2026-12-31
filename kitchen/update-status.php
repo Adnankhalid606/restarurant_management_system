@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $status = trim($_POST['status'] ?? '');
-    $res = transitionKitchenOrderStatus($conn, $id, $status);
+    $res = transitionKitchenOrderStatus($conn, $id, $status, posted_reason('cancel_reason'));
 
     if ($res['success']) {
         $_SESSION['flash_success'] = $res['message'];
@@ -143,11 +143,22 @@ $status_class = match($order["status"]) {
                                     <option value="ready">Mark as Ready (Food Plated / Expedited)</option>
                                     <option value="cancelled">Cancel Order (Release Table)</option>
                                 <?php } elseif ($order['status'] === 'ready') { ?>
-                                    <option value="completed">Complete Order (Finalize Ticket, Deduct Stock &amp; Release Table)</option>
+                                    <option value="completed">Complete Order (Finalize Ticket, Deduct Stock; Table Is Freed Once Paid)</option>
                                     <option value="cancelled">Cancel Order (Release Table)</option>
                                 <?php } ?>
                             </select>
                         </div>
+                        <div class="mb-3 d-none" id="cancelReasonBox">
+                            <label for="cancelReason" class="form-label pos-form-label">Reason for cancelling <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control pos-form-control" id="cancelReason" name="cancel_reason" minlength="3" maxlength="255" placeholder="e.g. customer left, wrong order">
+                        </div>
+                        <script>
+                        document.getElementById('statusSelect').addEventListener('change', function () {
+                            const cancelling = this.value === 'cancelled';
+                            document.getElementById('cancelReasonBox').classList.toggle('d-none', !cancelling);
+                            document.getElementById('cancelReason').required = cancelling;
+                        });
+                        </script>
 
                         <?php if ($order['status'] === 'ready') { ?>
                             <div class="alert alert-warning py-2 px-3 small d-flex align-items-center mb-4 border-warning-subtle">

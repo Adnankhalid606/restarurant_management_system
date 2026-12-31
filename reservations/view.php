@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/reservation-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -128,7 +129,7 @@ $status_icon = match($st) {
                                 <i class="bi bi-clock me-1"></i>Reserved Time Window
                             </span>
                             <span class="fs-5 fw-bold text-dark">
-                                <?php echo formatTime($reservation["reservation_time"]); ?><?php echo !empty($reservation["reservation_end_time"]) ? ' &ndash; ' . formatTime($reservation["reservation_end_time"]) : ''; ?>
+                                <?php echo formatTime($reservation["reservation_time"]); ?><?php echo !empty($reservation["reservation_end_time"]) ? ' &ndash; ' . formatTime($reservation["reservation_end_time"]) . (reservation_ends_next_day($reservation) ? ' (next day)' : '') : ''; ?>
                             </span>
                         </div>
                     </div>

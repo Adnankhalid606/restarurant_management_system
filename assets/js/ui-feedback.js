@@ -81,7 +81,14 @@
                             <h5 class="modal-title fw-bold rb-text-primary" id="rbConfirmTitle">Confirm Action</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
-                        <div class="modal-body rb-text-primary" id="rbConfirmMessage"></div>
+                        <div class="modal-body rb-text-primary">
+                            <div id="rbConfirmMessage"></div>
+                            <div id="rbConfirmReasonBox" class="mt-3 d-none">
+                                <label for="rbConfirmReason" class="form-label pos-form-label">Reason <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control pos-form-control" id="rbConfirmReason" maxlength="255" autocomplete="off">
+                                <div class="invalid-feedback">Please enter a reason (at least 3 letters).</div>
+                            </div>
+                        </div>
                         <div class="modal-footer rb-surface-subtle">
                             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal" id="rbConfirmCancel">Cancel</button>
                             <button type="button" class="btn btn-danger btn-sm px-3" id="rbConfirmAccept">Confirm</button>
@@ -101,12 +108,15 @@
             confirmText: 'Confirm',
             cancelText: 'Cancel',
             variant: 'danger',
+            askReason: false,
             onConfirm: null
         }, options || {});
 
         if (!window.bootstrap || !bootstrap.Modal) {
-            if (window.confirm(opts.message) && typeof opts.onConfirm === 'function') {
-                opts.onConfirm();
+            const reason = opts.askReason ? window.prompt(opts.message + ' Reason:') : '';
+            const accepted = opts.askReason ? reason : window.confirm(opts.message);
+            if (accepted && typeof opts.onConfirm === 'function') {
+                opts.onConfirm(reason);
             }
             return;
         }
@@ -127,10 +137,21 @@
         const newAccept = acceptBtn.cloneNode(true);
         acceptBtn.parentNode.replaceChild(newAccept, acceptBtn);
 
+        const reasonInput = modalEl.querySelector('#rbConfirmReason');
+        reasonInput.value = '';
+        reasonInput.classList.remove('is-invalid');
+        modalEl.querySelector('#rbConfirmReasonBox').classList.toggle('d-none', !opts.askReason);
+
         newAccept.addEventListener('click', function () {
+            const reason = reasonInput.value.trim();
+            if (opts.askReason && reason.length < 3) {
+                reasonInput.classList.add('is-invalid');
+                reasonInput.focus();
+                return;
+            }
             modal.hide();
             if (typeof opts.onConfirm === 'function') {
-                opts.onConfirm();
+                opts.onConfirm(reason);
             }
         });
 
@@ -148,11 +169,31 @@
             message: msg,
             confirmText: form.getAttribute('data-confirm-btn') || 'Confirm',
             variant: form.getAttribute('data-confirm-variant') || 'danger',
-            onConfirm: function () {
+            askReason: form.hasAttribute('data-confirm-reason'),
+            onConfirm: function (reason) {
+                if (form.hasAttribute('data-confirm-reason')) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = form.getAttribute('data-confirm-reason');
+                    input.value = reason;
+                    form.appendChild(input);
+                }
                 form.dataset.rbConfirmed = '1';
                 form.submit();
             }
         });
+    });
+
+    // Ignore a second click while a form is being saved (the server refuses the duplicate as well)
+    window.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || form.method !== 'post' || e.defaultPrevented) return;
+        if (form.dataset.rbSaving === '1') {
+            e.preventDefault();
+            return;
+        }
+        form.dataset.rbSaving = '1';
+        setTimeout(function () { delete form.dataset.rbSaving; }, 10000);
     });
 
     window.RestoBarUI = {

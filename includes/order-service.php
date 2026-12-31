@@ -160,6 +160,26 @@ function reduce_bill_total(mysqli $conn, array $bill, float $new_total): void
     mysqli_stmt_execute($stmt);
 }
 
+/**
+ * Free the table of a finished order, unless another open order, or a newer order
+ * that still has to be paid, is using it.
+ */
+function release_order_table(mysqli $conn, int $order_id): void
+{
+    $stmt = mysqli_prepare($conn, "UPDATE restaurant_tables
+        JOIN orders finished ON finished.id = ? AND finished.table_id = restaurant_tables.id
+        SET restaurant_tables.status = 'available'
+        WHERE restaurant_tables.status = 'occupied'
+        AND NOT EXISTS (
+            SELECT 1 FROM orders other
+            WHERE other.table_id = restaurant_tables.id AND other.id <> finished.id
+            AND (other.status IN ('pending', 'preparing', 'ready')
+                OR (other.status = 'completed' AND other.payment_status = 'unpaid' AND other.id > finished.id))
+        )");
+    mysqli_stmt_bind_param($stmt, "i", $order_id);
+    mysqli_stmt_execute($stmt);
+}
+
 /** Set the paid/unpaid status of an invoice and its order from the actual amounts. */
 function sync_bill_payment_status(mysqli $conn, int $bill_id, int $order_id): bool
 {
@@ -178,6 +198,14 @@ function sync_bill_payment_status(mysqli $conn, int $bill_id, int $order_id): bo
     $stmt = mysqli_prepare($conn, "UPDATE orders SET payment_status = ? WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "si", $status, $order_id);
     mysqli_stmt_execute($stmt);
+
+    // Guests keep the table until the bill is settled
+    $stmt = mysqli_prepare($conn, "SELECT status FROM orders WHERE id = ?");
+    mysqli_stmt_bind_param($stmt, "i", $order_id);
+    mysqli_stmt_execute($stmt);
+    if ($is_paid && mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))["status"] === "completed") {
+        release_order_table($conn, $order_id);
+    }
 
     return $is_paid;
 }

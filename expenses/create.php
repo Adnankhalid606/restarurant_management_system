@@ -12,6 +12,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $expense_head = preg_replace('/\s+/', ' ', trim($_POST["expense_head"] ?? ""));
     $description = preg_replace('/\s+/', ' ', trim($_POST["description"] ?? ""));
@@ -58,8 +59,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             mysqli_stmt_execute($stmt);
 
-            header("Location: index.php");
-            exit;
+            finish_form("index.php");
         } catch (mysqli_sql_exception $e) {
             $error = "Database error while recording operating expense.";
         }

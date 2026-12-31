@@ -5,8 +5,8 @@ require_once "../includes/role.php";
 
 requireRole(["admin"]);
 
-$from = $_GET["from"] ?? date("Y-m-01");
-$to = $_GET["to"] ?? date("Y-m-d");
+$from = report_date("from", date("Y-m-01"));
+$to = report_date("to", date("Y-m-d"));
 
 $sql = "
     SELECT

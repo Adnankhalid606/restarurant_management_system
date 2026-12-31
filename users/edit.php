@@ -81,7 +81,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $error = "Email address is already registered to another account.";
             }
         } else {
+            mysqli_begin_transaction($conn);
             try {
+                if (($role !== "admin" || $is_active === 0) && is_last_active_admin($conn, $id)) {
+                    throw new RuntimeException("This is the only active admin. Make another account an active admin first, otherwise nobody could manage the system.");
+                }
+
                 // Update password only if a new password was entered
                 if ($password !== "") {
                     $password_hash = password_hash($password, PASSWORD_DEFAULT);
@@ -135,6 +140,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 mysqli_stmt_execute($stmt);
 
+                $changes = [];
+                if ($user["username"] !== $username) $changes[] = "username " . $user["username"] . " to $username";
+                if ($user["role"] !== $role) $changes[] = "role " . $user["role"] . " to $role";
+                if ((int) $user["is_active"] !== $is_active) $changes[] = $is_active ? "activated" : "deactivated";
+                if ($password !== "") $changes[] = "password changed";
+                log_activity($conn, "edited", "user", $id, $name . ": " . ($changes ? implode(", ", $changes) : "profile details"));
+                mysqli_commit($conn);
+
                 // If updating currently logged in user, refresh active session
                 if (isset($_SESSION["user_id"]) && (int)$_SESSION["user_id"] === (int)$id) {
                     $_SESSION["user_name"] = $name;
@@ -147,7 +160,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 header("Location: index.php");
                 exit;
             } catch (mysqli_sql_exception $e) {
+                mysqli_rollback($conn);
                 $error = "Database rejected account update: duplicate credential or invalid role data.";
+            } catch (RuntimeException $e) {
+                mysqli_rollback($conn);
+                $error = $e->getMessage();
             }
         }
     }

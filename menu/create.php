@@ -12,6 +12,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $name = trim($_POST["name"] ?? "");
     $category = trim($_POST["category"] ?? "");
@@ -85,8 +86,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         mysqli_stmt_execute($stmt);
 
-        header("Location: index.php");
-        exit;
+        finish_form("index.php");
     }
 }
 

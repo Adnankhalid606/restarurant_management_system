@@ -24,10 +24,11 @@ if ($id <= 0) {
 }
 
 // Check if menu item exists
-$check_stmt = mysqli_prepare($conn, "SELECT id FROM menu_items WHERE id = ?");
+$check_stmt = mysqli_prepare($conn, "SELECT id, name FROM menu_items WHERE id = ?");
 mysqli_stmt_bind_param($check_stmt, "i", $id);
 mysqli_stmt_execute($check_stmt);
-if (mysqli_num_rows(mysqli_stmt_get_result($check_stmt)) === 0) {
+$deleted = mysqli_fetch_assoc(mysqli_stmt_get_result($check_stmt));
+if (!$deleted) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
     header("Location: index.php");
     exit;
@@ -89,7 +90,7 @@ if (mysqli_stmt_execute($stmt)) {
         }
     }
 }
-
+log_activity($conn, "deleted", "menu item", $id, $deleted["name"]);
 $_SESSION["flash_success"] = "Menu item was successfully removed.";
 header("Location: index.php");
 exit;

@@ -315,6 +315,11 @@ function updateCalculations(isLocked) {
     const amountInput = document.getElementById('pay_amount');
     amountInput.max = remainingBalance.toFixed(2);
     amountInput.value = remainingBalance.toFixed(2);
+
+    // A full discount leaves nothing to collect, so no amount or method is needed
+    const nothingDue = remainingBalance <= 0;
+    amountInput.min = nothingDue ? '0' : '0.01';
+    document.getElementById('payment_method_id').required = !nothingDue;
 }
 
 // Live calculation event listeners

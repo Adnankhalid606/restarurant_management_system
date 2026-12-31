@@ -71,7 +71,7 @@ if (!function_exists('applyOrderStatusChange')) {
      * @param bool $allow_skip True lets the order jump ahead (e.g. pending to completed) without the kitchen steps
      * @return array The order row with its new status
      */
-    function applyOrderStatusChange(mysqli $conn, int $order_id, string $target_status, bool $allow_skip = false): array
+    function applyOrderStatusChange(mysqli $conn, int $order_id, string $target_status, bool $allow_skip = false, string $cancel_reason = ''): array
     {
         // Fetch and lock order with current status, payment_status and table
         $sql = "SELECT id, table_id, status, payment_status FROM orders WHERE id = ? FOR UPDATE";
@@ -117,6 +117,9 @@ if (!function_exists('applyOrderStatusChange')) {
         }
         // Protect order cancellation against active payments and orphaned invoices
         if ($target_status === 'cancelled') {
+            if ($cancel_reason === '') {
+                throw new Exception('Please enter a reason for cancelling this order.');
+            }
             $bill_stmt = mysqli_prepare($conn, "SELECT id, invoice_number, payment_status, subtotal, tax, total_amount FROM bills WHERE order_id = ? FOR UPDATE");
             mysqli_stmt_bind_param($bill_stmt, "i", $order_id);
             mysqli_stmt_execute($bill_stmt);
@@ -140,7 +143,7 @@ if (!function_exists('applyOrderStatusChange')) {
                 if ($payment_count > 0 || $linked_bill['payment_status'] === 'paid') {
                     // Payments were taken and refunded: keep the invoice as history, closed at zero
                     if ((float) $linked_bill['total_amount'] > 0) {
-                        log_bill_adjustment($conn, (int) $linked_bill['id'], 'void', (float) $linked_bill['total_amount'], 'Order cancelled');
+                        log_bill_adjustment($conn, (int) $linked_bill['id'], 'void', (float) $linked_bill['total_amount'], 'Order cancelled: ' . mb_substr($cancel_reason, 0, 230));
                         reduce_bill_total($conn, $linked_bill, 0);
                     }
                     sync_bill_payment_status($conn, (int) $linked_bill['id'], $order_id);
@@ -260,7 +263,7 @@ if (!function_exists('applyOrderStatusChange')) {
         }
 
         // Update order status
-        $sql = "UPDATE orders SET status = ? WHERE id = ?";
+        $sql = "UPDATE orders SET status = ?, completed_at = " . ($target_status === 'completed' ? 'NOW()' : 'NULL') . " WHERE id = ?";
         $stmt = mysqli_prepare($conn, $sql);
         mysqli_stmt_bind_param($stmt, 'si', $target_status, $order_id);
         mysqli_stmt_execute($stmt);
@@ -270,12 +273,15 @@ if (!function_exists('applyOrderStatusChange')) {
             ensureOrderInvoice($conn, $order_id);
         }
 
-        // Release dining table if completed or cancelled
-        if (($target_status === 'completed' || $target_status === 'cancelled') && !empty($order['table_id'])) {
-            $sql = "UPDATE restaurant_tables SET status = 'available' WHERE id = ?";
-            $stmt = mysqli_prepare($conn, $sql);
-            mysqli_stmt_bind_param($stmt, 'i', $order['table_id']);
-            mysqli_stmt_execute($stmt);
+        // Free the table on cancellation, or on completion once the bill is paid
+        if ($target_status === 'cancelled' || ($target_status === 'completed' && $order['payment_status'] === 'paid')) {
+            release_order_table($conn, $order_id);
+        }
+
+        if ($target_status === 'completed' || $target_status === 'cancelled') {
+            log_activity($conn, $target_status, 'order', $order_id, $target_status === 'cancelled'
+                ? "Was $current_status. Reason: $cancel_reason"
+                : ($allow_skip ? 'Completed from Edit Order' : 'Completed from the kitchen'));
         }
 
         $order['status'] = $target_status;
@@ -291,9 +297,10 @@ if (!function_exists('transitionKitchenOrderStatus')) {
      * @param mysqli $conn Active database connection
      * @param int $order_id Order ID
      * @param string $target_status Desired target status ('preparing', 'ready', 'completed', 'cancelled')
+     * @param string $cancel_reason Why the order is cancelled (required for 'cancelled')
      * @return array ['success' => bool, 'message' => string, 'order' => array|null]
      */
-    function transitionKitchenOrderStatus($conn, $order_id, $target_status) {
+    function transitionKitchenOrderStatus($conn, $order_id, $target_status, $cancel_reason = '') {
         $order_id = (int) $order_id;
         $target_status = trim($target_status);
 
@@ -309,7 +316,7 @@ if (!function_exists('transitionKitchenOrderStatus')) {
         mysqli_begin_transaction($conn);
 
         try {
-            $order = applyOrderStatusChange($conn, $order_id, $target_status);
+            $order = applyOrderStatusChange($conn, $order_id, $target_status, false, $cancel_reason);
 
             mysqli_commit($conn);
 

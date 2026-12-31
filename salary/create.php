@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/salary-service.php";
 
 requireRole(["admin"]);
 
@@ -33,6 +34,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $posted_user_id = (int) ($_POST["user_id"] ?? 0);
     $amount_raw = $_POST["amount"] ?? null;
@@ -100,6 +102,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please enter a valid disbursement date.";
     }
 
+    // The same month or day is recorded only once, unless it is marked as an extra payment
+    if ($error === "") {
+        mysqli_begin_transaction($conn);
+        if (!isset($_POST["extra_payment"])) {
+            $error = salary_duplicate_error($conn, $posted_user_id, $posted_salary_type, $posted_salary_date);
+        }
+        if ($error !== "") {
+            mysqli_rollback($conn);
+        }
+    }
+
     // Insert salary if all validations pass
     if ($error === "") {
         $amount = round((float) $amount_str, 2);
@@ -135,9 +148,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         );
 
         if (mysqli_stmt_execute($stmt)) {
+            mysqli_commit($conn);
             $_SESSION["flash_success"] = "Salary record of Rs. " . number_format($amount, 2) . " was successfully logged.";
-            header("Location: index.php");
-            exit;
+            finish_form("index.php");
         } else {
             $error = "Database error while recording staff salary voucher.";
         }
@@ -274,6 +287,11 @@ require_once "../includes/header.php";
                                   rows="3" 
                                   class="form-control" 
                                   placeholder="e.g. Regular monthly wage, overtime compensation, incentive, or advance payout..."><?php echo htmlspecialchars($posted_description, ENT_QUOTES, 'UTF-8'); ?></textarea>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input type="checkbox" class="form-check-input" id="extraPayment" name="extra_payment" value="1" <?php echo isset($_POST["extra_payment"]) ? "checked" : ""; ?>>
+                        <label class="form-check-label small" for="extraPayment">Extra payment (advance, bonus or overtime) on top of the regular salary for this period</label>
                     </div>
 
                     <!-- Accounting Guidance Note -->

@@ -25,7 +25,9 @@ $kpi_kds_preparing = 0;
 $kpi_kds_ready = 0;
 
 if ($role === "admin") {
-    if ($r = mysqli_query($conn, "SELECT COALESCE(SUM(total_amount), 0) AS s FROM orders WHERE status = 'completed' AND DATE(created_at) = CURDATE()")) {
+    if ($r = mysqli_query($conn, "SELECT COALESCE(SUM(COALESCE(bills.subtotal - bills.discount, orders.total_amount)), 0) AS s
+        FROM orders LEFT JOIN bills ON bills.order_id = orders.id
+        WHERE orders.status = 'completed' AND orders.completed_at >= CURDATE()")) {
         $kpi_today_sales = (float) (mysqli_fetch_assoc($r)['s'] ?? 0);
     }
     if ($r = mysqli_query($conn, "SELECT COUNT(*) AS c FROM orders WHERE status IN ('pending', 'preparing', 'ready')")) {
@@ -96,7 +98,7 @@ require_once "./includes/header.php";
             <a href="./reports/sales.php" class="text-decoration-none">
                 <div class="pos-card rb-kpi-card p-3 mb-0 h-100 d-flex align-items-center justify-content-between">
                     <div>
-                        <span class="rb-text-muted small d-block">Today's Sales</span>
+                        <span class="rb-text-muted small d-block">Today's Net Sales</span>
                         <span class="fs-5 fw-bold rb-text-primary">Rs. <?php echo number_format($kpi_today_sales, 2); ?></span>
                     </div>
                     <div class="badge-subtle badge-status-completed p-2 rounded">

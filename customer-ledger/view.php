@@ -43,7 +43,10 @@ $sql = "
         orders.created_at,
         orders.order_type,
         COALESCE(bills.total_amount, orders.total_amount) AS total_amount,
-        orders.payment_status
+        COALESCE(
+            (SELECT SUM(amount) FROM invoice_payments WHERE bill_id = bills.id),
+            IF(orders.payment_status = 'paid' AND bills.id IS NULL, orders.total_amount, 0)
+        ) AS paid_amount
     FROM orders
     LEFT JOIN bills
         ON orders.id = bills.order_id
@@ -67,15 +70,12 @@ $total_outstanding = 0;
 // Calculate totals
 while ($row = mysqli_fetch_assoc($result)) {
 
+    $row["balance"] = round($row["total_amount"] - $row["paid_amount"], 2);
     $orders[] = $row;
 
     $total_billed += $row["total_amount"];
-
-    if ($row["payment_status"] === "paid") {
-        $total_paid += $row["total_amount"];
-    } else {
-        $total_outstanding += $row["total_amount"];
-    }
+    $total_paid += $row["paid_amount"];
+    $total_outstanding += $row["balance"];
 }
 
 $page_title = "Customer Ledger — " . htmlspecialchars($customer["name"]);
@@ -273,13 +273,15 @@ require_once "../includes/header.php";
                             <th>Date &amp; Time</th>
                             <th>Order Type</th>
                             <th>Payment Status</th>
-                            <th class="text-end pe-3" style="width: 160px;">Total Amount</th>
+                            <th class="text-end">Total Amount</th>
+                            <th class="text-end">Paid</th>
+                            <th class="text-end pe-3">Balance</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($orders as $row) { 
                             $order_type_clean = ucfirst(str_replace("_", " ", $row["order_type"] ?? "dine_in"));
-                            $pay_status = strtolower(trim($row["payment_status"] ?? "unpaid"));
+                            $pay_status = $row["balance"] <= 0 ? "paid" : ($row["paid_amount"] > 0 ? "partial" : "unpaid");
                             $amount = (float) ($row["total_amount"] ?? 0);
                         ?>
                             <tr>
@@ -319,27 +321,33 @@ require_once "../includes/header.php";
                                         </span>
                                     <?php } ?>
                                 </td>
-                                <td class="text-end pe-3 font-monospace fw-bold text-dark">
+                                <td class="text-end font-monospace fw-bold text-dark">
                                     Rs. <?php echo number_format($amount, 2); ?>
+                                </td>
+                                <td class="text-end font-monospace text-success">
+                                    Rs. <?php echo number_format((float) $row["paid_amount"], 2); ?>
+                                </td>
+                                <td class="text-end pe-3 font-monospace <?php echo $row["balance"] > 0 ? "text-danger fw-bold" : ""; ?>">
+                                    Rs. <?php echo number_format($row["balance"], 2); ?>
                                 </td>
                             </tr>
                         <?php } ?>
                     </tbody>
                     <tfoot class="table-light border-top">
                         <tr>
-                            <td colspan="4" class="text-end fw-bold py-2">Total Billed:</td>
+                            <td colspan="6" class="text-end fw-bold py-2">Total Billed:</td>
                             <td class="text-end pe-3 py-2 fw-bold text-dark font-monospace">
                                 Rs. <?php echo number_format($total_billed, 2); ?>
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="4" class="text-end fw-bold py-2 text-success">Total Paid:</td>
+                            <td colspan="6" class="text-end fw-bold py-2 text-success">Total Paid:</td>
                             <td class="text-end pe-3 py-2 fw-bold text-success font-monospace">
                                 Rs. <?php echo number_format($total_paid, 2); ?>
                             </td>
                         </tr>
                         <tr class="<?php echo $total_outstanding > 0 ? 'table-danger' : 'table-light'; ?>">
-                            <td colspan="4" class="text-end fw-bold py-3 <?php echo $total_outstanding > 0 ? 'text-danger' : 'text-dark'; ?>">
+                            <td colspan="6" class="text-end fw-bold py-3 <?php echo $total_outstanding > 0 ? 'text-danger' : 'text-dark'; ?>">
                                 Net Outstanding Receivable:
                             </td>
                             <td class="text-end pe-3 py-3 fw-bold <?php echo $total_outstanding > 0 ? 'text-danger' : 'text-success'; ?> font-monospace fs-5">

@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
+define('DB_USE_ADMIN', true); // table changes need more rights than the app's own database user
 require_once __DIR__ . '/../config/database.php';
 
 mysqli_query($conn, "CREATE TABLE IF NOT EXISTS login_attempts (
@@ -40,6 +41,92 @@ if (mysqli_num_rows($column) === 0) {
     mysqli_query($conn, "ALTER TABLE order_items ADD COLUMN added_at datetime DEFAULT NULL");
 }
 echo "Column order_items.added_at: ready\n";
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS audit_log (
+    id int(11) NOT NULL AUTO_INCREMENT,
+    user_id int(11) DEFAULT NULL,
+    user_name varchar(100) NOT NULL,
+    action varchar(50) NOT NULL,
+    entity varchar(50) NOT NULL,
+    entity_id int(11) DEFAULT NULL,
+    details varchar(500) NOT NULL DEFAULT '',
+    created_at timestamp NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_audit_log_entity (entity, entity_id),
+    KEY idx_audit_log_user (user_id),
+    CONSTRAINT fk_audit_log_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS purchase_payments (
+    id int(11) NOT NULL AUTO_INCREMENT,
+    purchase_id int(11) NOT NULL,
+    amount decimal(10,2) NOT NULL,
+    payment_method_id int(11) DEFAULT NULL,
+    payment_date datetime DEFAULT NULL,
+    notes varchar(255) DEFAULT NULL,
+    created_by int(11) DEFAULT NULL,
+    created_at timestamp NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_purchase_payments_purchase (purchase_id),
+    KEY idx_purchase_payments_method (payment_method_id),
+    KEY idx_purchase_payments_user (created_by),
+    KEY idx_purchase_payments_date (payment_date),
+    CONSTRAINT fk_purchase_payments_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id),
+    CONSTRAINT fk_purchase_payments_method FOREIGN KEY (payment_method_id) REFERENCES payment_methods (id) ON DELETE SET NULL,
+    CONSTRAINT fk_purchase_payments_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS purchase_returns (
+    id int(11) NOT NULL AUTO_INCREMENT,
+    purchase_id int(11) NOT NULL,
+    purchase_item_id int(11) NOT NULL,
+    quantity decimal(10,3) NOT NULL,
+    amount decimal(10,2) NOT NULL,
+    reason varchar(255) NOT NULL,
+    created_by int(11) DEFAULT NULL,
+    created_at timestamp NOT NULL DEFAULT current_timestamp(),
+    PRIMARY KEY (id),
+    KEY idx_purchase_returns_purchase (purchase_id),
+    KEY idx_purchase_returns_item (purchase_item_id),
+    KEY idx_purchase_returns_user (created_by),
+    CONSTRAINT fk_purchase_returns_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id),
+    CONSTRAINT fk_purchase_returns_item FOREIGN KEY (purchase_item_id) REFERENCES purchase_items (id),
+    CONSTRAINT fk_purchase_returns_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+echo "Tables audit_log, purchase_payments and purchase_returns: ready\n";
+
+// The moment an order was completed; older orders take it from their stock deduction
+$column = mysqli_query($conn, "SHOW COLUMNS FROM orders LIKE 'completed_at'");
+if (mysqli_num_rows($column) === 0) {
+    mysqli_query($conn, "ALTER TABLE orders ADD COLUMN completed_at datetime DEFAULT NULL");
+}
+mysqli_query($conn, "UPDATE orders SET completed_at = COALESCE(
+        (SELECT MIN(created_at) FROM inventory_transactions
+         WHERE type = 'consumption' AND reference_type = 'order' AND reference_id = orders.id),
+        created_at)
+    WHERE status = 'completed' AND completed_at IS NULL");
+echo "Completion time added to " . mysqli_affected_rows($conn) . " older orders\n";
+
+// Purchases that were already paid get one payment over the full amount
+mysqli_query($conn, "INSERT INTO purchase_payments (purchase_id, amount, payment_date, notes)
+    SELECT id, total_amount, paid_at, 'Paid in full (recorded before part payments existed)' FROM purchases
+    WHERE payment_status = 'paid' AND total_amount > 0
+    AND NOT EXISTS (SELECT 1 FROM purchase_payments WHERE purchase_id = purchases.id)");
+echo "Payments added for " . mysqli_affected_rows($conn) . " older purchases\n";
+
+$indexes = [
+    ['orders', 'idx_orders_status_created', 'status, created_at'],
+    ['orders', 'idx_orders_completed_at', 'completed_at'],
+    ['inventory_transactions', 'idx_inventory_type_created', 'type, created_at'],
+    ['inventory_transactions', 'idx_inventory_reference', 'reference_type, reference_id'],
+];
+foreach ($indexes as [$table, $index, $columns]) {
+    if (mysqli_num_rows(mysqli_query($conn, "SHOW INDEX FROM $table WHERE Key_name = '$index'")) === 0) {
+        mysqli_query($conn, "ALTER TABLE $table ADD KEY $index ($columns)");
+    }
+}
+echo "Report indexes: ready\n";
 
 // Replace passwords stored as plain text with secure hashes; the passwords themselves stay the same
 $users = mysqli_fetch_all(mysqli_query($conn, "SELECT id, password FROM users"), MYSQLI_ASSOC);

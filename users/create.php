@@ -13,6 +13,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!verify_csrf_token()) {
         csrf_failure_response();
     }
+    stop_duplicate_submit();
 
     $name = preg_replace('/\s+/', ' ', trim($_POST["name"] ?? ""));
     $username = strtolower(trim($_POST["username"] ?? ""));
@@ -72,9 +73,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 mysqli_stmt_execute($stmt);
 
+                log_activity($conn, "created", "user", mysqli_insert_id($conn), "$name, role $role");
+
                 $_SESSION["flash_success"] = "Staff account for '" . $name . "' (@" . $username . ") was created successfully.";
-                header("Location: index.php");
-                exit;
+                finish_form("index.php");
             } catch (mysqli_sql_exception $e) {
                 $error = "Database rejected account creation: duplicate username/email or invalid role data.";
             }
