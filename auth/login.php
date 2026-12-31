@@ -79,7 +79,10 @@ require_once "../includes/header.php";
 ?>
 
 <div class="login-wrapper position-relative">
-    <div class="position-absolute top-0 end-0 p-3">
+    <div class="position-absolute top-0 end-0 p-3 d-flex align-items-center gap-2">
+        <button class="appearance-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#appearancePanel" aria-controls="appearancePanel" aria-label="Open appearance settings" title="Appearance settings">
+            <i class="bi bi-gear-fill" aria-hidden="true"></i>
+        </button>
         <button class="theme-toggle-btn" id="themeToggleBtn" type="button" role="switch" aria-checked="false" aria-label="Switch to dark mode" title="Switch to dark mode">
             <span class="theme-toggle-track">
                 <span class="theme-toggle-thumb">

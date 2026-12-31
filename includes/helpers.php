@@ -830,3 +830,13 @@ if (!function_exists('get_reservation_delete_warning')) {
             . $counts['upcoming'] . " upcoming.";
     }
 }
+
+if (!function_exists('asset_version')) {
+    /**
+     * Last-modified time of a project asset, so browsers fetch a file again after it changes.
+     */
+    function asset_version(string $relative_path): int
+    {
+        return (int) @filemtime(dirname(__DIR__) . '/' . $relative_path);
+    }
+}

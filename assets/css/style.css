@@ -49,12 +49,25 @@
   --rb-radius-sm: 6px;
   --rb-radius-md: 10px;
   --rb-radius-lg: 14px;
+  --rb-radius-xs: 4px;
+  --rb-radius-ctl: 6px;
+  --rb-radius-box: 8px;
 
   /* Hospitality Precision — Warm Obsidian & Copper-Amber */
   --rb-accent: #d97706;
   --rb-accent-hover: #b45309;
   --rb-accent-rgb: 217, 119, 6;
   --rb-accent-soft: rgba(217, 119, 6, 0.12);
+  /* Accent roles: label on an accent fill, accent used as text, accent on the sidebar */
+  --rb-on-accent: #ffffff;
+  --rb-accent-text: var(--rb-accent);
+  --rb-accent-text-rgb: var(--rb-accent-rgb);
+  --rb-accent-sidebar: var(--rb-accent);
+  --rb-link-hover: var(--rb-accent-hover);
+  /* Focus and selection tint */
+  --rb-tint-rgb: 59, 130, 246;
+  --rb-tint-soft: #eff6ff;
+  --rb-tint-text: #60a5fa;
 
   /* Semantic Status Colors */
   --pos-success: #16a34a;
@@ -71,6 +84,20 @@
   --rb-bg-subtle: #f1efe9;
   --rb-bg-hover: #ece9e0;
   --rb-border: #e4e1d8;
+  --rb-well: #f8fafc;
+  --rb-chip: #f1f5f9;
+  --rb-column: #f1f5f9;
+  --rb-overlay: var(--rb-bg-surface);
+
+  /* Sidebar roles */
+  --rb-sb-text: #cbd5e1;
+  --rb-sb-strong: #ffffff;
+  --rb-sb-muted: #94a3b8;
+  --rb-sb-line: rgba(255, 255, 255, 0.08);
+  --rb-sb-hover: rgba(255, 255, 255, 0.08);
+  --rb-sb-foot: rgba(0, 0, 0, 0.2);
+  --rb-sb-active-bg: var(--rb-accent);
+  --rb-sb-active-text: var(--rb-on-accent);
 
   --rb-text-primary: #18181b;
   --rb-text-secondary: #52525b;
@@ -109,12 +136,15 @@
   /* Bootstrap 5.3 Primary Override */
   --bs-primary: var(--rb-accent);
   --bs-primary-rgb: var(--rb-accent-rgb);
-  --bs-link-color: var(--rb-accent);
-  --bs-link-color-rgb: var(--rb-accent-rgb);
-  --bs-link-hover-color: var(--rb-accent-hover);
+  --bs-link-color: var(--rb-accent-text);
+  --bs-link-color-rgb: var(--rb-accent-text-rgb);
+  --bs-link-hover-color: var(--rb-link-hover);
   --bs-body-bg: var(--rb-bg-canvas);
   --bs-body-color: var(--rb-text-primary);
   --bs-border-color: var(--rb-border);
+  --bs-border-radius-sm: var(--rb-radius-xs);
+  --bs-border-radius: var(--rb-radius-ctl);
+  --bs-border-radius-lg: var(--rb-radius-box);
 }
 
 [data-bs-theme="dark"] {
@@ -132,6 +162,9 @@
   --rb-bg-subtle: #1f2630;
   --rb-bg-hover: #262f3b;
   --rb-border: #2b3340;
+  --rb-well: #151f2e;
+  --rb-chip: #f1f5f9;
+  --rb-column: #0e141f;
 
   --rb-text-primary: #f3f4f6;
   --rb-text-secondary: #cbd5e1;
@@ -173,9 +206,9 @@
   /* Bootstrap 5.3 CSS Variable Overrides */
   --bs-primary: var(--rb-accent);
   --bs-primary-rgb: var(--rb-accent-rgb);
-  --bs-link-color: var(--rb-accent);
-  --bs-link-color-rgb: var(--rb-accent-rgb);
-  --bs-link-hover-color: var(--rb-accent-hover);
+  --bs-link-color: var(--rb-accent-text);
+  --bs-link-color-rgb: var(--rb-accent-text-rgb);
+  --bs-link-hover-color: var(--rb-link-hover);
   --bs-body-bg: var(--rb-bg-canvas);
   --bs-body-color: var(--rb-text-primary);
   --bs-border-color: var(--rb-border);
@@ -220,7 +253,7 @@ h6,
 .app-sidebar {
   width: var(--pos-sidebar-width);
   background-color: var(--pos-brand);
-  color: #f1f5f9;
+  color: var(--rb-sb-strong);
   position: fixed;
   top: 0;
   bottom: 0;
@@ -250,19 +283,19 @@ h6,
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #ffffff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--rb-sb-strong);
+  border-bottom: 1px solid var(--rb-sb-line);
   text-decoration: none;
 }
 
 .sidebar-brand i {
   font-size: 1.25rem;
   margin-right: 0.65rem;
-  color: var(--pos-accent);
+  color: var(--rb-accent-sidebar);
 }
 
 .sidebar-brand:hover {
-  color: #ffffff;
+  color: var(--rb-sb-strong);
 }
 
 .sidebar-nav {
@@ -275,7 +308,7 @@ h6,
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #94a3b8;
+  color: var(--rb-sb-muted);
   padding: 0.75rem 0.65rem 0.25rem 0.65rem;
 }
 
@@ -283,11 +316,11 @@ h6,
   display: flex;
   align-items: center;
   padding: 0.45rem 0.65rem;
-  color: #cbd5e1;
+  color: var(--rb-sb-text);
   text-decoration: none;
   font-size: 0.85rem;
   font-weight: 500;
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   margin-bottom: 2px;
   transition:
     background-color 0.15s ease,
@@ -298,34 +331,34 @@ h6,
   font-size: 1rem;
   width: 1.4rem;
   margin-right: 0.5rem;
-  color: #94a3b8;
+  color: var(--rb-sb-muted);
   display: inline-flex;
   justify-content: center;
 }
 
 .sidebar-link:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background-color: var(--rb-sb-hover);
+  color: var(--rb-sb-strong);
 }
 
 .sidebar-link:hover i {
-  color: #ffffff;
+  color: var(--rb-sb-strong);
 }
 
 .sidebar-link.active {
-  background-color: var(--pos-accent);
-  color: #ffffff;
+  background-color: var(--rb-sb-active-bg);
+  color: var(--rb-sb-active-text);
   font-weight: 600;
 }
 
 .sidebar-link.active i {
-  color: #ffffff;
+  color: var(--rb-sb-active-text);
 }
 
 .sidebar-user {
   padding: 0.75rem 1rem;
-  background-color: rgba(0, 0, 0, 0.2);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--rb-sb-foot);
+  border-top: 1px solid var(--rb-sb-line);
   font-size: 0.8rem;
 }
 
@@ -473,6 +506,10 @@ h6,
 
 /* Brand Primary Button Alignment */
 .btn-primary {
+  --bs-btn-color: var(--rb-on-accent);
+  --bs-btn-hover-color: var(--rb-on-accent);
+  --bs-btn-active-color: var(--rb-on-accent);
+  --bs-btn-disabled-color: var(--rb-on-accent);
   --bs-btn-bg: var(--rb-accent);
   --bs-btn-border-color: var(--rb-accent);
   --bs-btn-hover-bg: var(--rb-accent-hover);
@@ -485,7 +522,9 @@ h6,
 }
 
 .btn-outline-primary {
-  --bs-btn-color: var(--rb-accent);
+  --bs-btn-color: var(--rb-accent-text);
+  --bs-btn-hover-color: var(--rb-on-accent);
+  --bs-btn-active-color: var(--rb-on-accent);
   --bs-btn-border-color: var(--rb-accent);
   --bs-btn-hover-bg: var(--rb-accent);
   --bs-btn-hover-border-color: var(--rb-accent);
@@ -495,11 +534,151 @@ h6,
 }
 
 .pagination {
+  --bs-pagination-active-color: var(--rb-on-accent);
   --bs-pagination-active-bg: var(--rb-accent);
   --bs-pagination-active-border-color: var(--rb-accent);
   --bs-pagination-color: var(--rb-text-primary);
   --bs-pagination-hover-color: var(--rb-accent);
   --bs-pagination-focus-box-shadow: 0 0 0 0.2rem rgba(var(--rb-accent-rgb), 0.25);
+}
+
+/* Readable utility colours, active for every look except the default Plain + Amber.
+   assets/js/appearance.js sets .rb-accented on <html>. */
+.rb-accented .text-primary {
+  color: var(--rb-accent-text) !important;
+}
+
+.rb-accented .bg-primary-subtle {
+  background-color: rgba(var(--rb-accent-rgb), 0.14) !important;
+}
+
+.rb-accented .border-primary-subtle {
+  border-color: rgba(var(--rb-accent-rgb), 0.35) !important;
+}
+
+/* Amber and cyan are unreadable as text on light surfaces at Bootstrap defaults */
+.rb-accented[data-bs-theme="light"] .text-warning {
+  color: #92400e !important;
+}
+
+.rb-accented[data-bs-theme="light"] .text-success {
+  color: #0a5535 !important;
+}
+
+.rb-accented[data-bs-theme="light"] .text-danger {
+  color: #a11626 !important;
+}
+
+.rb-accented[data-bs-theme="light"] .text-secondary {
+  color: #414a55 !important;
+}
+
+.rb-accented[data-ui="plain"][data-bs-theme="light"] {
+  --rb-text-muted: #5c5d65;
+}
+
+.rb-accented[data-bs-theme="light"] .btn-outline-secondary {
+  --bs-btn-color: #414a55;
+}
+
+.rb-accented[data-bs-theme="light"] .btn-outline-danger {
+  --bs-btn-color: #a11626;
+}
+
+.rb-accented[data-bs-theme="light"] .btn-outline-success {
+  --bs-btn-color: #0a5535;
+}
+
+.rb-accented[data-bs-theme="light"] .paid-stamp {
+  color: #0a5535;
+}
+
+.rb-accented[data-bs-theme="light"] .unpaid-stamp {
+  color: #92400e;
+}
+
+.rb-accented[data-bs-theme="light"] code {
+  color: #9d174d !important;
+}
+
+.rb-accented[data-bs-theme="dark"] .expense-head-badge {
+  background-color: var(--rb-bg-hover);
+  color: var(--rb-text-primary);
+}
+
+.rb-accented .opacity-75:not(tr) {
+  opacity: 0.92 !important;
+}
+
+.rb-accented .badge.bg-warning.text-dark {
+  color: #1c1206 !important;
+}
+
+.rb-accented[data-bs-theme="light"] .text-info {
+  color: #075985 !important;
+}
+
+.rb-accented[data-bs-theme="dark"] .text-success {
+  color: #4ade80 !important;
+}
+
+.rb-accented[data-bs-theme="dark"] :is(.text-danger, .badge-status-cancelled, .badge-status-unpaid) {
+  color: #fca5a5 !important;
+}
+
+.rb-accented[data-bs-theme="dark"] .text-warning {
+  color: #fbbf24 !important;
+}
+
+.rb-accented[data-bs-theme="dark"] .text-info {
+  color: #38bdf8 !important;
+}
+
+.rb-accented[data-bs-theme="dark"] .btn-outline-danger {
+  --bs-btn-color: #f87171;
+}
+
+.rb-accented[data-bs-theme="dark"] .btn-outline-success {
+  --bs-btn-color: #4ade80;
+}
+
+.rb-accented[data-bs-theme="dark"] .btn-outline-dark {
+  --bs-btn-color: var(--rb-text-secondary);
+  --bs-btn-border-color: var(--rb-border);
+  --bs-btn-hover-bg: var(--rb-bg-hover);
+  --bs-btn-hover-color: var(--rb-text-primary);
+}
+
+/* The sidebar keeps its own text colours whatever the page theme is */
+.rb-accented .app-sidebar .text-white {
+  color: var(--rb-sb-strong) !important;
+}
+
+.rb-accented .app-sidebar .text-secondary {
+  color: var(--rb-sb-muted) !important;
+}
+
+.rb-accented .app-sidebar .text-warning {
+  color: var(--rb-accent-sidebar) !important;
+}
+
+.rb-accented .app-sidebar .btn-outline-light {
+  --bs-btn-color: var(--rb-sb-strong);
+  --bs-btn-hover-bg: var(--rb-sb-hover);
+  --bs-btn-hover-color: var(--rb-sb-strong);
+}
+
+.rb-accented .bg-primary.text-white {
+  color: var(--rb-on-accent) !important;
+}
+
+.rb-accented .bg-primary {
+  background-color: var(--rb-accent) !important;
+}
+
+.rb-accented .btn-warning,
+.rb-accented .btn-warning.text-dark {
+  color: #1c1206 !important;
 }
 
 /* Accessible Focus Rings */
@@ -706,7 +885,7 @@ textarea:focus-visible,
 /* KDS Cancel Order Button */
 .kds-cancel-trigger {
     border: 1px solid rgba(220, 53, 69, 0.35);
-    border-radius: 6px;
+    border-radius: var(--rb-radius-ctl);
     background: transparent;
     color: #dc3545 !important;
     transition: background-color 0.2s ease,
@@ -744,7 +923,7 @@ textarea:focus-visible,
 .badge-status-pickup,
 .badge-status-delivery,
 .badge-status-general {
-  background-color: #f1f5f9;
+  background-color: var(--rb-chip);
   color: #334155;
   border: 1px solid #cbd5e1;
 }
@@ -841,7 +1020,7 @@ textarea:focus-visible,
   max-width: 400px;
   background: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   box-shadow:
     0 4px 6px -1px rgba(0, 0, 0, 0.05),
     0 2px 4px -2px rgba(0, 0, 0, 0.05);
@@ -851,7 +1030,7 @@ textarea:focus-visible,
 .login-brand-icon {
   width: 44px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   background-color: var(--pos-brand);
   color: #ffffff;
   display: inline-flex;
@@ -873,7 +1052,7 @@ textarea:focus-visible,
   padding: 0.85rem 1rem;
   background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
 }
 
 .dashboard-action-btn {
@@ -883,7 +1062,7 @@ textarea:focus-visible,
   padding: 0.45rem 0.85rem;
   font-size: 0.85rem;
   font-weight: 500;
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   text-decoration: none;
   transition:
     background-color 0.15s ease,
@@ -912,7 +1091,7 @@ textarea:focus-visible,
   padding: 0.55rem 0.75rem;
   color: var(--pos-text);
   text-decoration: none;
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   font-size: 0.875rem;
   transition:
     background-color 0.15s ease,
@@ -920,8 +1099,8 @@ textarea:focus-visible,
 }
 
 .module-nav-link:hover {
-  background-color: #f1f5f9;
-  color: var(--pos-accent);
+  background-color: var(--rb-chip);
+  color: var(--rb-accent-text);
 }
 
 .module-nav-link .nav-item-left {
@@ -938,7 +1117,7 @@ textarea:focus-visible,
 }
 
 .module-nav-link:hover .nav-item-left i {
-  color: var(--pos-accent);
+  color: var(--rb-accent-text);
 }
 
 .module-nav-link .nav-item-right {
@@ -950,9 +1129,9 @@ textarea:focus-visible,
    Orders Module & Operational UI
    ================================================== */
 .order-item-row {
-  background-color: #ffffff;
+  background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   padding: 0.75rem;
   margin-bottom: 0.75rem;
   transition: border-color 0.15s ease;
@@ -963,9 +1142,9 @@ textarea:focus-visible,
 }
 
 .order-summary-box {
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   padding: 1rem 1.25rem;
 }
 
@@ -973,9 +1152,9 @@ textarea:focus-visible,
    Kitchen Display System (KDS) Styles
    ================================================== */
 .kds-column {
-  background-color: #f1f5f9;
+  background-color: var(--rb-column);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   padding: 0.85rem;
   height: 100%;
   min-height: 480px;
@@ -991,9 +1170,9 @@ textarea:focus-visible,
 }
 
 .kds-ticket {
-  background-color: #ffffff;
+  background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   margin-bottom: 0.85rem;
   transition:
@@ -1023,7 +1202,7 @@ textarea:focus-visible,
   justify-content: space-between;
   padding: 0.75rem 1rem;
   border: 1px solid var(--pos-border);
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   background-color: var(--pos-surface);
   color: var(--pos-text);
   margin-bottom: 0.5rem;
@@ -1042,7 +1221,7 @@ textarea:focus-visible,
   font-size: 1.2rem;
   font-weight: 700;
   padding: 0.35rem 0.75rem;
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   background-color: var(--pos-brand);
   color: #ffffff;
   display: inline-flex;
@@ -1061,7 +1240,7 @@ textarea:focus-visible,
 .table-card {
   background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   padding: 1.25rem;
   transition:
     transform 0.15s ease,
@@ -1106,7 +1285,7 @@ textarea:focus-visible,
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--pos-muted);
-  background-color: #f1f5f9;
+  background-color: var(--rb-chip);
   padding: 0.2rem 0.6rem;
   border-radius: 9999px;
   display: inline-flex;
@@ -1116,9 +1295,9 @@ textarea:focus-visible,
 
 /* Financial & Invoice Display */
 .invoice-card {
-  background-color: #ffffff;
+  background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
@@ -1128,7 +1307,7 @@ textarea:focus-visible,
   gap: 0.5rem;
   padding: 0.5rem 1.25rem;
   border: 2px solid var(--pos-success);
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   color: var(--pos-success);
   font-weight: 700;
   text-transform: uppercase;
@@ -1143,7 +1322,7 @@ textarea:focus-visible,
   gap: 0.5rem;
   padding: 0.5rem 1.25rem;
   border: 2px solid var(--pos-warning);
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   color: var(--pos-warning);
   font-weight: 700;
   text-transform: uppercase;
@@ -1157,7 +1336,7 @@ textarea:focus-visible,
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background-color: #f1f5f9;
+  background-color: var(--rb-chip);
   color: var(--pos-brand);
   font-weight: 600;
   font-size: 0.85rem;
@@ -1172,9 +1351,9 @@ textarea:focus-visible,
 .supplier-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
-  background-color: #f1f5f9;
-  color: var(--pos-accent);
+  border-radius: var(--rb-radius-box);
+  background-color: var(--rb-chip);
+  color: var(--rb-accent-text);
   font-weight: 600;
   font-size: 1.1rem;
   display: inline-flex;
@@ -1196,10 +1375,10 @@ textarea:focus-visible,
   transition: background-color 0.15s ease-in-out;
 }
 .recipe-ingredient-row:hover {
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
 }
 .recipe-unit-pill {
-  background-color: #eef2f6;
+  background-color: var(--rb-chip);
   color: var(--pos-muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -1208,9 +1387,9 @@ textarea:focus-visible,
   border: 1px solid var(--pos-border);
 }
 .recipe-flow-card {
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
   border: 1px dashed var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   padding: 1rem;
 }
 .recipe-flow-step-num {
@@ -1232,12 +1411,12 @@ textarea:focus-visible,
   transition: background-color 0.15s ease-in-out;
 }
 .purchase-item:hover {
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
 }
 .purchase-summary-box {
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   padding: 1rem;
 }
 
@@ -1245,7 +1424,7 @@ textarea:focus-visible,
 .expense-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   background-color: #fef2f2;
   color: var(--pos-danger);
   font-size: 1rem;
@@ -1256,12 +1435,12 @@ textarea:focus-visible,
   border: 1px solid rgba(220, 38, 38, 0.15);
 }
 .expense-head-badge {
-  background-color: #f1f5f9;
+  background-color: var(--rb-chip);
   color: var(--pos-brand);
   font-size: 0.8rem;
   font-weight: 600;
   padding: 0.25rem 0.6rem;
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   border: 1px solid var(--pos-border);
 }
 
@@ -1278,7 +1457,7 @@ textarea:focus-visible,
 .report-icon-box {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--rb-radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1294,7 +1473,7 @@ textarea:focus-visible,
 }
 .pnl-row-total {
   padding: 1.25rem 1rem;
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
   border-top: 2px solid var(--pos-border);
   display: flex;
   justify-content: space-between;
@@ -1305,18 +1484,18 @@ textarea:focus-visible,
 .ledger-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
-  background-color: #eff6ff;
-  color: var(--pos-accent);
+  border-radius: var(--rb-radius-box);
+  background-color: var(--rb-tint-soft);
+  color: var(--rb-accent-text);
   font-size: 1.1rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(var(--rb-tint-rgb), 0.2);
 }
 .ledger-info-box {
-  background-color: #ffffff;
+  background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
   border-radius: var(--pos-radius);
   padding: 1.25rem;
@@ -1336,8 +1515,8 @@ textarea:focus-visible,
 .supplier-ledger-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
-  background-color: #f8fafc;
+  border-radius: var(--rb-radius-box);
+  background-color: var(--rb-well);
   color: var(--pos-brand);
   font-size: 1.1rem;
   display: inline-flex;
@@ -1351,7 +1530,7 @@ textarea:focus-visible,
 .salary-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   background-color: #f0fdf4;
   color: var(--pos-success);
   font-size: 1.1rem;
@@ -1366,7 +1545,7 @@ textarea:focus-visible,
 .user-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   font-size: 1.1rem;
   display: inline-flex;
   align-items: center;
@@ -1378,9 +1557,9 @@ textarea:focus-visible,
   color: #ffffff;
 }
 .user-avatar-waiter {
-  background-color: #eff6ff;
-  color: var(--pos-accent);
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  background-color: var(--rb-tint-soft);
+  color: var(--rb-accent-text);
+  border: 1px solid rgba(var(--rb-tint-rgb), 0.2);
 }
 .user-avatar-kitchen {
   background-color: #fffbeb;
@@ -1398,7 +1577,7 @@ textarea:focus-visible,
 
 .pos-menu-card {
   border: 1px solid var(--pos-border);
-  border-radius: 10px;
+  border-radius: var(--rb-radius-md);
   background-color: var(--pos-surface);
   overflow: hidden;
   cursor: pointer;
@@ -1422,7 +1601,7 @@ textarea:focus-visible,
 .pos-menu-card-img-wrap {
   width: 100%;
   height: 110px;
-  background-color: #f1f5f9;
+  background-color: var(--rb-chip);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1476,7 +1655,7 @@ textarea:focus-visible,
 .pos-menu-card-price {
   font-weight: 700;
   font-size: 0.92rem;
-  color: var(--pos-accent);
+  color: var(--rb-accent-text);
 }
 
 /* Category Filter Pills */
@@ -1490,16 +1669,16 @@ textarea:focus-visible,
 
 /* Cart Item Row & Stepper */
 .cart-item-row {
-  background-color: #ffffff;
+  background-color: var(--pos-surface);
   border: 1px solid var(--pos-border);
-  border-radius: 8px;
+  border-radius: var(--rb-radius-box);
   padding: 0.65rem 0.75rem;
   margin-bottom: 0.5rem;
   transition: background-color 0.15s ease;
 }
 
 .cart-item-row:hover {
-  background-color: #f8fafc;
+  background-color: var(--rb-well);
 }
 
 .cart-qty-btn {
@@ -1510,16 +1689,16 @@ textarea:focus-visible,
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   border: 1px solid var(--pos-border);
-  background-color: #ffffff;
+  background-color: var(--pos-surface);
   color: var(--pos-text);
   transition: all 0.12s ease;
 }
 
 .cart-qty-btn:hover {
   background-color: var(--pos-accent);
-  color: #ffffff;
+  color: var(--rb-on-accent);
   border-color: var(--pos-accent);
 }
 
@@ -1529,7 +1708,7 @@ textarea:focus-visible,
   font-weight: 600;
   font-size: 0.88rem;
   border: 1px solid var(--pos-border);
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   padding: 0.15rem 0.2rem;
   margin: 0 4px;
 }
@@ -1643,7 +1822,7 @@ textarea:focus-visible,
 [data-bs-theme="dark"] .theme-toggle-track {
   background-color: #172235;
   border-color: #3b82f6;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 8px rgba(59, 130, 246, 0.3);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 8px rgba(var(--rb-tint-rgb), 0.3);
 }
 
 [data-bs-theme="dark"] .theme-toggle-thumb {
@@ -1811,7 +1990,7 @@ textarea:focus-visible,
 
 [data-bs-theme="dark"] .module-nav-link:hover {
   background-color: var(--surface-elevated) !important;
-  color: var(--pos-accent) !important;
+  color: var(--rb-accent-text) !important;
 }
 
 [data-bs-theme="dark"] .module-nav-link .nav-item-left i {
@@ -1819,7 +1998,7 @@ textarea:focus-visible,
 }
 
 [data-bs-theme="dark"] .module-nav-link:hover .nav-item-left i {
-  color: var(--pos-accent) !important;
+  color: var(--rb-accent-text) !important;
 }
 
 [data-bs-theme="dark"] .module-nav-link .nav-item-right {
@@ -1931,7 +2110,7 @@ textarea:focus-visible,
   background-color: var(--input-bg) !important;
   border-color: var(--pos-accent) !important;
   color: var(--text-primary) !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
+  box-shadow: 0 0 0 3px rgba(var(--rb-tint-rgb), 0.25) !important;
 }
 
 [data-bs-theme="dark"] .form-control::placeholder,
@@ -2036,8 +2215,8 @@ textarea:focus-visible,
 
 /* Subtle Role Badges */
 [data-bs-theme="dark"] .bg-primary-subtle {
-  background-color: rgba(59, 130, 246, 0.18) !important;
-  color: #60a5fa !important;
+  background-color: rgba(var(--rb-tint-rgb), 0.18) !important;
+  color: var(--rb-tint-text) !important;
 }
 
 [data-bs-theme="dark"] .bg-danger-subtle {
@@ -2093,7 +2272,7 @@ textarea:focus-visible,
 
 /* Interactive Components: Dropdowns, Modals */
 [data-bs-theme="dark"] .modal-content {
-  background-color: var(--surface-bg) !important;
+  background-color: var(--rb-overlay) !important;
   border: 1px solid var(--border-color) !important;
   color: var(--text-primary) !important;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
@@ -2105,7 +2284,7 @@ textarea:focus-visible,
 }
 
 [data-bs-theme="dark"] .dropdown-menu {
-  background-color: var(--surface-bg) !important;
+  background-color: var(--rb-overlay) !important;
   border: 1px solid var(--border-color) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
 }
@@ -2117,7 +2296,7 @@ textarea:focus-visible,
 [data-bs-theme="dark"] .dropdown-item:hover,
 [data-bs-theme="dark"] .dropdown-item:focus {
   background-color: var(--surface-elevated) !important;
-  color: var(--pos-accent) !important;
+  color: var(--rb-accent-text) !important;
 }
 
 [data-bs-theme="dark"] .dropdown-divider {
@@ -2139,7 +2318,7 @@ textarea:focus-visible,
 
 [data-bs-theme="dark"] .order-summary-box,
 [data-bs-theme="dark"] .purchase-summary-box {
-  background-color: #151f2e !important;
+  background-color: var(--rb-well) !important;
   border: 1px solid var(--border-color) !important;
 }
 
@@ -2152,7 +2331,7 @@ textarea:focus-visible,
 [data-bs-theme="dark"] .cart-qty-btn:hover {
   background-color: var(--pos-accent) !important;
   border-color: var(--pos-accent) !important;
-  color: #ffffff !important;
+  color: var(--rb-on-accent) !important;
 }
 
 [data-bs-theme="dark"] .cart-qty-input {
@@ -2191,12 +2370,12 @@ textarea:focus-visible,
 [data-bs-theme="dark"] .pos-cat-pill.btn-outline-secondary.active {
   background-color: var(--pos-accent) !important;
   border-color: var(--pos-accent) !important;
-  color: #ffffff !important;
+  color: var(--rb-on-accent) !important;
 }
 
 /* Kitchen Display System (KDS) */
 [data-bs-theme="dark"] .kds-column {
-  background-color: #0e141f !important;
+  background-color: var(--rb-column) !important;
   border: 1px solid var(--border-color) !important;
 }
 
@@ -2223,7 +2402,7 @@ textarea:focus-visible,
 
 [data-bs-theme="dark"] .kds-qty-badge {
   background-color: var(--surface-bg) !important;
-  color: var(--pos-accent) !important;
+  color: var(--rb-accent-text) !important;
   border: 1px solid var(--border-color) !important;
 }
 
@@ -2270,7 +2449,7 @@ textarea:focus-visible,
 }
 
 [data-bs-theme="dark"] .recipe-flow-card {
-  background-color: #151f2e !important;
+  background-color: var(--rb-well) !important;
   border: 1px solid var(--border-color) !important;
 }
 
@@ -2289,12 +2468,12 @@ textarea:focus-visible,
 }
 
 [data-bs-theme="dark"] .pnl-row-total {
-  background-color: #151f2e !important;
+  background-color: var(--rb-well) !important;
   border-top: 2px solid var(--border-color) !important;
 }
 
 [data-bs-theme="dark"] .ledger-info-box {
-  background-color: #151f2e !important;
+  background-color: var(--rb-well) !important;
   border: 1px solid var(--border-color) !important;
 }
 
@@ -2317,14 +2496,14 @@ textarea:focus-visible,
 }
 
 [data-bs-theme="dark"] .ledger-avatar {
-  background-color: rgba(59, 130, 246, 0.18) !important;
-  color: var(--pos-accent) !important;
+  background-color: rgba(var(--rb-tint-rgb), 0.18) !important;
+  color: var(--rb-accent-text) !important;
 }
 
 [data-bs-theme="dark"] .user-avatar-waiter {
-  background-color: rgba(59, 130, 246, 0.18) !important;
-  color: var(--pos-accent) !important;
-  border-color: rgba(59, 130, 246, 0.3) !important;
+  background-color: rgba(var(--rb-tint-rgb), 0.18) !important;
+  color: var(--rb-accent-text) !important;
+  border-color: rgba(var(--rb-tint-rgb), 0.3) !important;
 }
 
 [data-bs-theme="dark"] .user-avatar-kitchen {
@@ -2365,7 +2544,7 @@ textarea:focus-visible,
 .searchable-select-input:focus {
   cursor: text;
   border-color: var(--pos-accent);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  box-shadow: 0 0 0 3px rgba(var(--rb-tint-rgb), 0.15);
 }
 
 .searchable-select-arrow {
@@ -2389,9 +2568,9 @@ textarea:focus-visible,
   left: 0;
   right: 0;
   z-index: 1055;
-  background: var(--surface-bg);
+  background: var(--rb-overlay);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: var(--rb-radius-ctl);
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
   max-height: 240px;
   overflow-y: auto;
@@ -2439,13 +2618,13 @@ textarea:focus-visible,
 .searchable-select-option:hover,
 .searchable-select-option.is-focused {
   background-color: var(--table-hover-bg);
-  color: var(--pos-accent);
+  color: var(--rb-accent-text);
 }
 
 .searchable-select-option.is-selected {
-  background-color: rgba(59, 130, 246, 0.12);
+  background-color: rgba(var(--rb-tint-rgb), 0.12);
   font-weight: 600;
-  color: var(--pos-accent);
+  color: var(--rb-accent-text);
 }
 
 .searchable-select-option.is-disabled {
@@ -2476,7 +2655,7 @@ textarea:focus-visible,
 
 [data-bs-theme="dark"] .searchable-select-menu,
 [data-bs-theme="dark"] .searchable-select-menu-portal {
-  background-color: var(--surface-bg) !important;
+  background-color: var(--rb-overlay) !important;
   border-color: var(--border-color) !important;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55) !important;
 }
@@ -2499,7 +2678,7 @@ textarea:focus-visible,
 }
 
 [data-bs-theme="dark"] .searchable-select-option.is-selected {
-  background-color: rgba(59, 130, 246, 0.24) !important;
+  background-color: rgba(var(--rb-tint-rgb), 0.24) !important;
   color: #ffffff !important;
 }
 

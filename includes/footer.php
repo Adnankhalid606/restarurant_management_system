@@ -23,6 +23,8 @@ $no_shell = $no_shell ?? false;
     </div>
 <?php } ?>
 
+<?php require __DIR__ . "/appearance-panel.php"; ?>
+
 <!-- Local Bootstrap 5.3 Bundle JS -->
 <script src="<?php echo $base_path; ?>assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="<?php echo $base_path; ?>assets/js/ui-feedback.js"></script>
@@ -71,36 +73,6 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 localStorage.setItem('restobar_sidebar_collapsed', isCollapsed ? '1' : '0');
             } catch(err) {}
-        });
-    }
-
-    // Accessible Theme Controller
-    const themeBtn = document.getElementById('themeToggleBtn');
-    function updateThemeToggleUI(theme) {
-        if (!themeBtn) return;
-        const isDark = theme === 'dark';
-        themeBtn.setAttribute('aria-checked', isDark ? 'true' : 'false');
-        themeBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-        themeBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-    }
-
-    if (themeBtn) {
-        const initialTheme = document.documentElement.getAttribute('data-bs-theme') || 'light';
-        updateThemeToggleUI(initialTheme);
-
-        themeBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            const currentTheme = document.documentElement.getAttribute('data-bs-theme') || 'light';
-            const targetTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            
-            document.documentElement.setAttribute('data-bs-theme', targetTheme);
-            updateThemeToggleUI(targetTheme);
-            
-            try {
-                localStorage.setItem('restobar_theme', targetTheme);
-            } catch(err) {
-                console.warn('localStorage is unavailable:', err);
-            }
         });
     }
 });

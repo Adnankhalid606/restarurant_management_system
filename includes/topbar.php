@@ -44,6 +44,11 @@ if ($role === 'admin') {
     </div>
 
     <div class="topbar-right">
+        <!-- Appearance Settings -->
+        <button class="appearance-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#appearancePanel" aria-controls="appearancePanel" aria-label="Open appearance settings" title="Appearance settings">
+            <i class="bi bi-gear-fill" aria-hidden="true"></i>
+        </button>
+
         <!-- Theme Toggle Switch (Single accessible pill control) -->
         <button class="theme-toggle-btn" 
                 id="themeToggleBtn" 

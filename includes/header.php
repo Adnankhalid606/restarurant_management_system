@@ -23,19 +23,11 @@ $no_shell = $no_shell ?? false;
     <!-- Local Bootstrap Icons -->
     <link rel="stylesheet" href="<?php echo $base_path; ?>assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
     
-    <link rel="stylesheet" href="<?php echo $base_path; ?>assets/css/style.css">
-    <script>
-        (function() {
-            try {
-                const savedTheme = localStorage.getItem('restobar_theme');
-                const theme = savedTheme ? savedTheme : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                document.documentElement.setAttribute('data-bs-theme', theme);
-                if (localStorage.getItem('restobar_sidebar_collapsed') === '1') {
-                    document.documentElement.classList.add('sidebar-collapsed');
-                }
-            } catch(e) {}
-        })();
-    </script>
+    <link rel="stylesheet" href="<?php echo $base_path; ?>assets/css/style.css?v=<?php echo asset_version('assets/css/style.css'); ?>">
+    <!-- UI styles are screen-only, so receipts and printed reports stay plain -->
+    <link rel="stylesheet" media="screen" href="<?php echo $base_path; ?>assets/css/themes.css?v=<?php echo asset_version('assets/css/themes.css'); ?>">
+    <!-- Loaded in the head so the saved look applies before the first paint -->
+    <script src="<?php echo $base_path; ?>assets/js/appearance.js?v=<?php echo asset_version('assets/js/appearance.js'); ?>"></script>
 </head>
 <body class="pos-body">
 
