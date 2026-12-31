@@ -3,6 +3,7 @@
 require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/helpers.php";
+require_once "../kitchen/service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -100,7 +101,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         : null;
 
     $order_type = $_POST["order_type"] ?? "";
-
+    $new_status = (string) ($_POST["status"] ?? "");
+    $shown_status = (string) ($_POST["shown_status"] ?? "");
 
 
     // Set waiter
@@ -230,8 +232,11 @@ try {
         throw new Exception("Security Notice: Cancelled orders are closed and read-only. No fields can be modified.");
     }
 
-    // Status is deliberately not editable here: only the kitchen workflow may change it,
-    // because completing or cancelling an order also moves stock, tables and invoices.
+    // Only act on a status the user really changed, and never on top of a newer change by the kitchen
+    $status_changed = $new_status !== "" && $new_status !== $shown_status;
+    if ($status_changed && $shown_status !== $locked_order["status"]) {
+        throw new Exception("The kitchen has already changed this order to " . ucfirst($locked_order["status"]) . ". Please check it and try again.");
+    }
 
     $old_table_id = !empty($locked_order["table_id"])
         ? (int) $locked_order["table_id"]
@@ -370,7 +375,16 @@ try {
         throw new Exception("A database error occurred while updating the order.");
     }
 
+    // Same rules as the kitchen: stock, invoice, wastage and table are updated too
+    if ($status_changed) {
+        applyOrderStatusChange($conn, $id, $new_status, true);
+    }
+
     mysqli_commit($conn);
+
+    $_SESSION["flash_success"] = $status_changed
+        ? "Order #$id was updated to " . ucfirst($new_status) . "."
+        : "Order #$id was updated.";
 
     header("Location: view.php?id=" . $id);
     exit;
@@ -545,9 +559,20 @@ require_once "../includes/header.php";
                         </div>
                     </div>
 
-                    <small class="text-muted d-block mb-3">
-                        <i class="bi bi-info-circle me-1"></i>Workflow status progression and cancellations are managed from Kitchen Display.
-                    </small>
+                    <?php if (!$is_terminal_readonly) { ?>
+                        <div class="mb-3">
+                            <label for="orderStatus" class="form-label pos-form-label">Change Status</label>
+                            <input type="hidden" name="shown_status" value="<?php echo htmlspecialchars($order["status"], ENT_QUOTES, 'UTF-8'); ?>">
+                            <select name="status" id="orderStatus" class="form-select pos-form-control" autocomplete="off">
+                                <?php foreach (array_merge([$order["status"]], order_statuses_ahead($order["status"]), ["cancelled"]) as $status_option) { ?>
+                                    <option value="<?php echo htmlspecialchars($status_option, ENT_QUOTES, 'UTF-8'); ?>">
+                                        <?php echo htmlspecialchars(ucfirst($status_option), ENT_QUOTES, 'UTF-8'); ?><?php if ($status_option === $order["status"]) echo " (current)"; ?>
+                                    </option>
+                                <?php } ?>
+                            </select>
+                            <small class="text-muted d-block mt-1">You can skip the kitchen steps here. Completing deducts stock, creates the invoice and frees the table.</small>
+                        </div>
+                    <?php } ?>
 
                     <?php if (!$is_terminal_readonly) { ?>
                         <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm mb-2">
@@ -566,6 +591,16 @@ require_once "../includes/header.php";
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const orderStatus = document.getElementById("orderStatus");
+    if (orderStatus) {
+        orderStatus.form.addEventListener("submit", function (event) {
+            const warnings = {
+                completed: "Complete this order? Stock will be deducted and the order can no longer be edited.",
+                cancelled: "Cancel this order? This cannot be undone."
+            };
+            if (warnings[orderStatus.value] && !confirm(warnings[orderStatus.value])) event.preventDefault();
+        });
+    }
     const orderType = document.getElementById("orderType");
     const tableSection = document.getElementById("tableSection");
     const tableSelect = document.getElementById("tableId");
