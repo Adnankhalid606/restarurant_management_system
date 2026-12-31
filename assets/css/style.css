@@ -834,6 +834,32 @@ textarea:focus-visible,
   background-color: var(--table-hover-bg);
 }
 
+/* Wide tables: classes are set by assets/js/responsive-tables.js */
+@media screen {
+  .table-responsive.is-tight > table > :not(caption) > tr > * {
+    padding-left: 0.32rem !important;
+    padding-right: 0.32rem !important;
+    font-size: 0.8rem;
+  }
+
+  .table-responsive.is-tight > table > :not(caption) > tr > :first-child {
+    padding-left: 0.75rem !important;
+  }
+
+  .table-responsive.is-tight > table > :not(caption) > tr > :last-child {
+    padding-right: 0.75rem !important;
+  }
+
+  .table-responsive.is-scrollable.has-actions > table > :is(thead, tbody) > tr > :last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background-color: var(--rb-bg-canvas) !important;
+    background-image: linear-gradient(var(--rb-overlay), var(--rb-overlay));
+    box-shadow: -1px 0 0 var(--rb-border), -8px 0 10px -6px rgba(0, 0, 0, 0.22);
+  }
+}
+
 /* Subtle Status Badges */
 .badge-subtle {
   font-weight: 600;
