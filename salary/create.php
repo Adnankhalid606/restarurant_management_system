@@ -155,8 +155,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         mysqli_stmt_execute($stmt);
         $salary_id = (int) mysqli_insert_id($conn);
         try {
-            if ($posted_payment_status === "paid" && isset($_POST["from_counter"])) {
-                set_counter_payment($conn, "salary", $salary_id, $amount, "Salary of staff #$posted_user_id");
+            if ($posted_payment_status === "paid") {
+                set_counter_payment($conn, "salary", $salary_id, posted_counter(), $amount, "Salary of staff #$posted_user_id");
             }
         } catch (RuntimeException $e) {
             mysqli_rollback($conn);
@@ -314,7 +314,7 @@ require_once "../includes/header.php";
                     </div>
 
                     <div class="mb-4">
-                        <?php render_counter_checkbox($conn, isset($_POST["from_counter"]), "If paid: the cash came from the cash counter"); ?>
+                        <?php render_counter_select($conn, posted_counter(), "If paid: from the cash counter"); ?>
                     </div>
 
                     <!-- Accounting Guidance Note -->

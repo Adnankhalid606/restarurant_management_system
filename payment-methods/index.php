@@ -7,8 +7,22 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/shift-service.php";
 
 requireRole(["admin"]);
+
+/** An open cash shift needs its drawer: it must stay active and classified as Cash until the shift is closed. */
+function open_drawer_error(mysqli $conn, int $method_id, string $classification, string $status): string
+{
+    // Lock the method first, so no shift can be opened for it at the same moment
+    $stmt = mysqli_prepare($conn, "SELECT id FROM payment_methods WHERE id = ? FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, "i", $method_id);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_get_result($stmt);
+    return ($classification !== "Cash" || $status !== "active") && get_open_shift($conn, $method_id)
+        ? "A cash shift is open for this drawer. Close the shift first, then change it."
+        : "";
+}
 
 $error = "";
 $success = "";
@@ -75,14 +89,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if (mysqli_num_rows(mysqli_stmt_get_result($check_stmt)) > 0) {
                 $error = "Another payment method with the name '" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' already exists.";
             } else {
+                mysqli_begin_transaction($conn);
+                $error = open_drawer_error($conn, $id, $classification, $status);
                 $update_stmt = mysqli_prepare($conn, "
                     UPDATE payment_methods 
                     SET name = ?, classification = ?, status = ?
                     WHERE id = ?
                 ");
                 mysqli_stmt_bind_param($update_stmt, "sssi", $name, $classification, $status, $id);
-                if (mysqli_stmt_execute($update_stmt)) {
+                if ($error !== "") {
+                    mysqli_rollback($conn);
+                } elseif (mysqli_stmt_execute($update_stmt)) {
                     log_activity($conn, "edited", "payment method", $id, "$name, $status, $classification");
+                    mysqli_commit($conn);
                     $success = "Payment method '" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' updated successfully.";
                 } else {
                     $error = "Failed to update payment method: " . mysqli_error($conn);
@@ -95,19 +114,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     elseif ($action === "toggle_status") {
         $id = (int) ($_POST["id"] ?? 0);
         if ($id > 0) {
+            mysqli_begin_transaction($conn);
+            // Switching on is always fine; a method with an open shift is active, so this only refuses switching it off
+            $error = open_drawer_error($conn, $id, "Cash", "inactive");
             $stmt = mysqli_prepare($conn, "
                 UPDATE payment_methods 
                 SET status = IF(status = 'active', 'inactive', 'active') 
                 WHERE id = ?
             ");
             mysqli_stmt_bind_param($stmt, "i", $id);
-            if (mysqli_stmt_execute($stmt)) {
+            if ($error !== "") {
+                mysqli_rollback($conn);
+            } elseif (mysqli_stmt_execute($stmt)) {
                 $stmt = mysqli_prepare($conn, "SELECT name, status FROM payment_methods WHERE id = ?");
                 mysqli_stmt_bind_param($stmt, "i", $id);
                 mysqli_stmt_execute($stmt);
                 if ($toggled = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
                     log_activity($conn, "marked " . $toggled["status"], "payment method", $id, $toggled["name"]);
                 }
+                mysqli_commit($conn);
                 $success = "Payment method status toggled successfully.";
             } else {
                 $error = "Failed to update status.";

@@ -807,10 +807,11 @@ CREATE TABLE app_settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Cash counter shifts; open_slot is 1 while a shift is open, so only one can be open at a time
+-- Cash counter shifts; open_slot is 1 while a shift is open, so each cash drawer can have only one open shift
 --
 CREATE TABLE cash_shifts (
   id int(11) NOT NULL AUTO_INCREMENT,
+  payment_method_id int(11) NOT NULL,
   open_slot tinyint(1) DEFAULT 1,
   opened_by int(11) NOT NULL,
   opened_at datetime NOT NULL,
@@ -823,9 +824,11 @@ CREATE TABLE cash_shifts (
   cash_left decimal(10,2) DEFAULT NULL,
   closing_note varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (id),
-  UNIQUE KEY uq_cash_shifts_open (open_slot),
+  UNIQUE KEY uq_cash_shifts_open (open_slot, payment_method_id),
+  KEY idx_cash_shifts_method (payment_method_id),
   KEY idx_cash_shifts_opened_by (opened_by),
   KEY idx_cash_shifts_closed_by (closed_by),
+  CONSTRAINT fk_cash_shifts_method FOREIGN KEY (payment_method_id) REFERENCES payment_methods (id),
   CONSTRAINT fk_cash_shifts_opened_by FOREIGN KEY (opened_by) REFERENCES users (id),
   CONSTRAINT fk_cash_shifts_closed_by FOREIGN KEY (closed_by) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

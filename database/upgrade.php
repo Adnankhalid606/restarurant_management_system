@@ -120,9 +120,10 @@ mysqli_query($conn, "INSERT IGNORE INTO app_settings (name, value)
 $rate = mysqli_fetch_assoc(mysqli_query($conn, "SELECT value FROM app_settings WHERE name = 'tax_rate'"))['value'];
 echo "Tax rate for new invoices: $rate%\n";
 
-// Cash counter shifts; open_slot is 1 while a shift is open, so only one can be open at a time
+// Cash counter shifts; open_slot is 1 while a shift is open, so each cash drawer can have only one open shift
 mysqli_query($conn, "CREATE TABLE IF NOT EXISTS cash_shifts (
     id int(11) NOT NULL AUTO_INCREMENT,
+    payment_method_id int(11) NOT NULL,
     open_slot tinyint(1) DEFAULT 1,
     opened_by int(11) NOT NULL,
     opened_at datetime NOT NULL,
@@ -135,9 +136,11 @@ mysqli_query($conn, "CREATE TABLE IF NOT EXISTS cash_shifts (
     cash_left decimal(10,2) DEFAULT NULL,
     closing_note varchar(255) NOT NULL DEFAULT '',
     PRIMARY KEY (id),
-    UNIQUE KEY uq_cash_shifts_open (open_slot),
+    UNIQUE KEY uq_cash_shifts_open (open_slot, payment_method_id),
+    KEY idx_cash_shifts_method (payment_method_id),
     KEY idx_cash_shifts_opened_by (opened_by),
     KEY idx_cash_shifts_closed_by (closed_by),
+    CONSTRAINT fk_cash_shifts_method FOREIGN KEY (payment_method_id) REFERENCES payment_methods (id),
     CONSTRAINT fk_cash_shifts_opened_by FOREIGN KEY (opened_by) REFERENCES users (id),
     CONSTRAINT fk_cash_shifts_closed_by FOREIGN KEY (closed_by) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
@@ -158,6 +161,28 @@ mysqli_query($conn, "CREATE TABLE IF NOT EXISTS cash_movements (
     CONSTRAINT fk_cash_movements_shift FOREIGN KEY (shift_id) REFERENCES cash_shifts (id),
     CONSTRAINT fk_cash_movements_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+
+// Shifts from before separate drawers belong to the cash method their payments used, else to the first cash method
+$column = mysqli_query($conn, "SHOW COLUMNS FROM cash_shifts LIKE 'payment_method_id'");
+if (mysqli_num_rows($column) === 0) {
+    mysqli_query($conn, "ALTER TABLE cash_shifts ADD COLUMN payment_method_id int(11) DEFAULT NULL AFTER id");
+}
+mysqli_query($conn, "UPDATE cash_shifts SET payment_method_id = COALESCE(
+        (SELECT invoice_payments.payment_method_id FROM cash_movements
+         JOIN invoice_payments ON invoice_payments.bill_id = cash_movements.reference_id
+             AND invoice_payments.amount = cash_movements.amount AND invoice_payments.classification = 'Cash'
+         WHERE cash_movements.shift_id = cash_shifts.id AND cash_movements.type = 'sale' AND invoice_payments.payment_method_id IS NOT NULL
+         GROUP BY invoice_payments.payment_method_id ORDER BY COUNT(*) DESC, invoice_payments.payment_method_id LIMIT 1),
+        (SELECT id FROM payment_methods ORDER BY classification = 'Cash' DESC, id LIMIT 1))
+    WHERE payment_method_id IS NULL");
+if (mysqli_num_rows(mysqli_query($conn, "SHOW INDEX FROM cash_shifts WHERE Key_name = 'idx_cash_shifts_method'")) === 0) {
+    mysqli_query($conn, "ALTER TABLE cash_shifts
+        MODIFY payment_method_id int(11) NOT NULL,
+        DROP INDEX uq_cash_shifts_open,
+        ADD UNIQUE KEY uq_cash_shifts_open (open_slot, payment_method_id),
+        ADD KEY idx_cash_shifts_method (payment_method_id),
+        ADD CONSTRAINT fk_cash_shifts_method FOREIGN KEY (payment_method_id) REFERENCES payment_methods (id)");
+}
 echo "Tables cash_shifts and cash_movements: ready\n";
 
 // The moment an order was completed; older orders take it from their stock deduction

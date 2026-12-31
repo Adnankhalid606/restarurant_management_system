@@ -94,9 +94,9 @@ try {
 
         if ($method["classification"] === "Cash") {
             if ($type === "refund") {
-                record_cash_movement($conn, "refund", -$amount, $id, $note);
-            } elseif (($counted = reverse_cash_payment($conn, $id, $amount, $note)) < $amount) {
-                $done .= " Rs. " . number_format($amount - $counted, 2) . " of it was not entered during the open cash shift, so the cash counter does not change for that part.";
+                record_cash_movement($conn, $method_id, "refund", -$amount, $id, $note);
+            } elseif (($counted = reverse_cash_payment($conn, $method_id, $id, $amount, $note)) < $amount) {
+                $done .= " Rs. " . number_format($amount - $counted, 2) . " of it was not entered in an open shift of " . $method["name"] . ", so that drawer does not change for that part.";
             }
         }
     }

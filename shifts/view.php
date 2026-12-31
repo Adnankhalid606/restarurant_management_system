@@ -12,9 +12,10 @@ $user_id = (int) $_SESSION["user_id"];
 $is_admin = $_SESSION["role"] === "admin";
 $id = (int) ($_GET["id"] ?? 0);
 
-$stmt = mysqli_prepare($conn, "SELECT cash_shifts.*, opener.name AS opened_name, closer.name AS closed_name,
-        (SELECT cash_left FROM cash_shifts earlier WHERE earlier.id < cash_shifts.id ORDER BY earlier.id DESC LIMIT 1) AS previous_left
+$stmt = mysqli_prepare($conn, "SELECT cash_shifts.*, opener.name AS opened_name, closer.name AS closed_name, payment_methods.name AS drawer,
+        (SELECT cash_left FROM cash_shifts earlier WHERE earlier.id < cash_shifts.id AND earlier.payment_method_id = cash_shifts.payment_method_id ORDER BY earlier.id DESC LIMIT 1) AS previous_left
     FROM cash_shifts
+    JOIN payment_methods ON payment_methods.id = cash_shifts.payment_method_id
     JOIN users opener ON opener.id = cash_shifts.opened_by
     LEFT JOIN users closer ON closer.id = cash_shifts.closed_by
     WHERE cash_shifts.id = ?");
@@ -65,7 +66,7 @@ require_once "../includes/header.php";
 <!-- Page Header Bar -->
 <div class="page-header-bar">
     <div>
-        <h2 class="page-header-title">Cash Shift #<?php echo $id; ?></h2>
+        <h2 class="page-header-title"><?php echo htmlspecialchars($shift["drawer"], ENT_QUOTES, "UTF-8"); ?>: Shift #<?php echo $id; ?></h2>
         <p class="page-header-subtitle">
             Opened <?php echo formatDateTime($shift["opened_at"]); ?> by <?php echo htmlspecialchars($shift["opened_name"], ENT_QUOTES, "UTF-8"); ?>
             <?php if (!$is_open) { ?>
@@ -87,7 +88,7 @@ require_once "../includes/header.php";
 
 <?php if ($opening_gap != 0) { ?>
     <div class="alert alert-warning py-2 px-3 mb-4" role="status">
-        This shift was opened with Rs. <?php echo number_format(abs($opening_gap), 2) . ($opening_gap < 0 ? " less" : " more"); ?> than the previous shift left in the counter (Rs. <?php echo number_format((float) $shift["previous_left"], 2); ?>).
+        This shift was opened with Rs. <?php echo number_format(abs($opening_gap), 2) . ($opening_gap < 0 ? " less" : " more"); ?> than the previous shift left in this drawer (Rs. <?php echo number_format((float) $shift["previous_left"], 2); ?>).
     </div>
 <?php } ?>
 
@@ -108,7 +109,7 @@ require_once "../includes/header.php";
                         <dt class="col-7 fw-normal text-muted"><?php echo CASH_MOVEMENT_LABELS[$row["type"]]; ?> (<?php echo $row["entries"]; ?>)</dt>
                         <dd class="col-5 text-end font-monospace"><?php echo $signed((float) $row["total"]); ?></dd>
                     <?php } ?>
-                    <dt class="col-7 border-top pt-2">Should be in the counter</dt>
+                    <dt class="col-7 border-top pt-2">Should be in the drawer</dt>
                     <dd class="col-5 text-end font-monospace fw-bold border-top pt-2">Rs. <?php echo number_format($expected, 2); ?></dd>
                     <?php if (!$is_open) { ?>
                         <dt class="col-7">Counted</dt>
@@ -144,7 +145,7 @@ require_once "../includes/header.php";
                                 <input type="number" class="form-control pos-form-control font-monospace" id="recounted" name="counted_cash" min="0" max="99999999.99" step="0.01" value="<?php echo $shift["counted_cash"]; ?>" required>
                             </div>
                             <div class="col-12 col-sm-6">
-                                <label for="releft" class="form-label pos-form-label">Left in the counter (Rs.) <span class="text-danger">*</span></label>
+                                <label for="releft" class="form-label pos-form-label">Left in the drawer (Rs.) <span class="text-danger">*</span></label>
                                 <input type="number" class="form-control pos-form-control font-monospace" id="releft" name="cash_left" min="0" max="99999999.99" step="0.01" value="<?php echo $shift["cash_left"]; ?>" required>
                             </div>
                             <div class="col-12">

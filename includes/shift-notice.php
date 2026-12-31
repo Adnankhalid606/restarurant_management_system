@@ -3,14 +3,18 @@
 require_once __DIR__ . "/shift-service.php";
 
 if (in_array($_SESSION["role"] ?? "", ["admin", "waiter"], true)) {
-    $notice_shift = get_open_shift($conn);
+    $notice_shifts = get_open_shifts($conn);
     $notice_text = "";
-    if (!$notice_shift) {
+    if (!$notice_shifts && get_closed_drawers($conn)) {
         $notice_text = "No cash shift is open, so cash payments cannot be taken.";
         $notice_button = "Open Shift";
-    } elseif (time() - strtotime($notice_shift["opened_at"]) > LONG_SHIFT_HOURS * 3600) {
-        $notice_text = "The cash shift has been open since " . formatDateTime($notice_shift["opened_at"]) . ". Please count the cash and close it.";
-        $notice_button = "Go to Cash Shift";
+    }
+    foreach ($notice_shifts as $notice_shift) {
+        if (time() - strtotime($notice_shift["opened_at"]) > LONG_SHIFT_HOURS * 3600) {
+            $notice_text = "The shift of " . $notice_shift["drawer"] . " has been open since " . formatDateTime($notice_shift["opened_at"]) . ". Please count the cash and close it.";
+            $notice_button = "Go to Cash Shift";
+            break;
+        }
     }
     if ($notice_text !== "") { ?>
         <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4 d-print-none" role="status">

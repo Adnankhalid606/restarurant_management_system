@@ -65,7 +65,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         add_purchase_payment($conn, $id, $due > 0 ? $amount : -$amount, $method_id, $notes);
         if ($method["classification"] === "Cash") {
-            record_cash_movement($conn, "supplier", $due > 0 ? -$amount : $amount, $id, $po_number . ($notes !== "" ? ": $notes" : ""));
+            record_cash_movement($conn, $method_id, "supplier", $due > 0 ? -$amount : $amount, $id, $po_number . ($notes !== "" ? ": $notes" : ""));
         }
         sync_purchase_payment_status($conn, $id);
         log_activity($conn, $due > 0 ? "supplier paid" : "supplier refund", "purchase", $id, "Rs. " . number_format($amount, 2) . ($notes !== "" ? ". $notes" : ""));
@@ -94,7 +94,7 @@ if ($due == 0 && $error === "") {
     exit;
 }
 $is_refund = $due < 0;
-$methods = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name FROM payment_methods WHERE status = 'active' ORDER BY name"), MYSQLI_ASSOC);
+$methods = mysqli_fetch_all(mysqli_query($conn, "SELECT id, name, classification FROM payment_methods WHERE status = 'active' ORDER BY name"), MYSQLI_ASSOC);
 
 $page_title = ($is_refund ? "Refund from Supplier " : "Pay Purchase ") . $po_number;
 $active_menu = "purchases";
@@ -164,7 +164,7 @@ require_once "../includes/header.php";
                         <label for="payMethod" class="form-label pos-form-label">Payment method <span class="text-danger">*</span></label>
                         <select class="form-select pos-form-control" id="payMethod" name="payment_method_id" required>
                             <?php foreach ($methods as $method) { ?>
-                                <option value="<?php echo $method["id"]; ?>" <?php echo (int) ($_POST["payment_method_id"] ?? 0) === (int) $method["id"] ? "selected" : ""; ?>><?php echo htmlspecialchars($method["name"], ENT_QUOTES, "UTF-8"); ?></option>
+                                <option value="<?php echo $method["id"]; ?>" <?php echo (int) ($_POST["payment_method_id"] ?? 0) === (int) $method["id"] ? "selected" : ""; ?>><?php echo htmlspecialchars($method["name"] . drawer_hint($conn, $method), ENT_QUOTES, "UTF-8"); ?></option>
                             <?php } ?>
                         </select>
                     </div>

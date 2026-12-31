@@ -212,7 +212,7 @@ try {
     }
 
     if ($method["classification"] === "Cash") {
-        record_cash_movement($conn, "sale", $payment_amount, $id, $bill["invoice_number"] ?: "#INV-" . $id);
+        record_cash_movement($conn, $method_id, "sale", $payment_amount, $id, $bill["invoice_number"] ?: "#INV-" . $id);
     }
 
     // 7. Check if invoice is now fully settled

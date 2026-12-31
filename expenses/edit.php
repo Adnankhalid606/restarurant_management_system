@@ -99,7 +99,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 throw new RuntimeException("This expense was deleted in the meantime.");
             }
             mysqli_stmt_execute($stmt);
-            set_counter_payment($conn, "expense", $id, isset($_POST["from_counter"]) ? $amount : 0.0, $expense_head . " (changed)");
+            set_counter_payment($conn, "expense", $id, posted_counter(), $amount, $expense_head . " (changed)");
             log_activity($conn, "edited", "expense", $id, sprintf(
                 "Before: %s, Rs. %s, %s. After: %s, Rs. %s, %s",
                 $expense["expense_head"], number_format((float) $expense["amount"], 2), $expense["expense_date"],
@@ -119,7 +119,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-$counter_cash = get_reference_cash($conn, ["expense"], $id, get_open_shift($conn));
+// Drawer this expense was paid from; a closed shift can no longer change
+$counter_cash = get_reference_cash($conn, ["expense"], $id);
+$open_drawers = array_column(get_open_shifts($conn), "payment_method_id", "id");
+$closed_cash = array_sum(array_diff_key($counter_cash, $open_drawers));
+$paid_from = (int) ($open_drawers[array_key_first($counter_cash) ?? 0] ?? 0);
 
 $page_title = "Edit Expense #" . $expense["id"];
 $active_menu = "expenses";
@@ -282,10 +286,10 @@ require_once "../includes/header.php";
                         </div>
 
                         <div class="col-12">
-                            <?php if ($counter_cash["closed"] != 0) { ?>
-                                <div class="form-text text-muted small">Rs. <?php echo number_format(-$counter_cash["closed"], 2); ?> was paid from the cash counter during a shift that is already closed. Changes here do not alter that shift.</div>
+                            <?php if ($closed_cash != 0) { ?>
+                                <div class="form-text text-muted small">Rs. <?php echo number_format(-$closed_cash, 2); ?> was paid from the cash counter during a shift that is already closed. Changes here do not alter that shift.</div>
                             <?php } else {
-                                render_counter_checkbox($conn, $error !== "" ? isset($_POST["from_counter"]) : $counter_cash["open"] != 0);
+                                render_counter_select($conn, $error !== "" ? posted_counter() : $paid_from);
                             } ?>
                         </div>
                     </div>

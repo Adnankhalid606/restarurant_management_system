@@ -217,8 +217,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         mysqli_stmt_execute($stmt);
         try {
-            if (!$is_already_paid && $posted_payment_status === "paid" && isset($_POST["from_counter"])) {
-                set_counter_payment($conn, "salary", $salary_id, $amount, "Salary of staff #$posted_user_id");
+            if (!$is_already_paid && $posted_payment_status === "paid") {
+                set_counter_payment($conn, "salary", $salary_id, posted_counter(), $amount, "Salary of staff #$posted_user_id");
             }
         } catch (RuntimeException $e) {
             mysqli_rollback($conn);
@@ -392,7 +392,7 @@ require_once "../includes/header.php";
                         <label class="form-check-label small" for="extraPayment">Extra payment (advance, bonus or overtime) on top of the regular salary for this period</label>
                     </div>
                     <div class="mb-4">
-                        <?php render_counter_checkbox($conn, isset($_POST["from_counter"]), "If paid: the cash came from the cash counter"); ?>
+                        <?php render_counter_select($conn, posted_counter(), "If paid: from the cash counter"); ?>
                     </div>
                     <?php } ?>
 

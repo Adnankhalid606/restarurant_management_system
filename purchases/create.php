@@ -337,8 +337,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             if ($payment_status === "paid" && $total_amount > 0) {
                 add_purchase_payment($conn, $purchase_id, $total_amount, null, "Paid when the purchase was recorded");
-                if (isset($_POST["from_counter"])) {
-                    record_cash_movement($conn, "supplier", -$total_amount, $purchase_id, "#PO-" . str_pad((string) $purchase_id, 3, "0", STR_PAD_LEFT));
+                if (posted_counter() > 0) {
+                    record_cash_movement($conn, posted_counter(), "supplier", -$total_amount, $purchase_id, "#PO-" . str_pad((string) $purchase_id, 3, "0", STR_PAD_LEFT));
                 }
             }
             sync_purchase_payment_status($conn, $purchase_id);
@@ -473,8 +473,8 @@ require_once "../includes/header.php";
                             </div>
                         </div>
 
-                        <div class="col-12">
-                            <?php render_counter_checkbox($conn, isset($_POST["from_counter"]), "If paid: the cash came from the cash counter"); ?>
+                        <div class="col-12 col-md-6">
+                            <?php render_counter_select($conn, posted_counter(), "If paid: from the cash counter"); ?>
                         </div>
                     </div>
                 </div>

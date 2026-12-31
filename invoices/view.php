@@ -157,6 +157,7 @@ while ($m = mysqli_fetch_assoc($methods_res)) {
 $page_title = "Invoice " . $display_invoice_number;
 $active_menu = "invoices";
 
+require_once "../includes/shift-service.php";
 require_once "../includes/header.php";
 ?>
 
@@ -989,7 +990,7 @@ require_once "../includes/header.php";
                             <select id="refund_method" name="payment_method_id" class="form-select" required>
                                 <option value="">-- Choose --</option>
                                 <?php foreach ($active_methods as $m) { ?>
-                                    <option value="<?php echo (int) $m['id']; ?>"><?php echo htmlspecialchars($m['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+                                    <option value="<?php echo (int) $m['id']; ?>"><?php echo htmlspecialchars($m['name'] . drawer_hint($conn, $m), ENT_QUOTES, 'UTF-8'); ?></option>
                                 <?php } ?>
                             </select>
                         </div>
@@ -1179,7 +1180,7 @@ require_once "../includes/header.php";
                                 <option value="">-- Choose Active Method --</option>
                                 <?php foreach ($active_methods as $m) { ?>
                                     <option value="<?php echo $m['id']; ?>">
-                                        <?php echo htmlspecialchars($m['name'] . ' (' . $m['classification'] . ')', ENT_QUOTES, 'UTF-8'); ?>
+                                        <?php echo htmlspecialchars($m['name'] . ' (' . $m['classification'] . ')' . drawer_hint($conn, $m), ENT_QUOTES, 'UTF-8'); ?>
                                     </option>
                                 <?php } ?>
                             </select>

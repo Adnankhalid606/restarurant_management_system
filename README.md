@@ -102,7 +102,7 @@ The system tracks bill totals, payment status, and payment timestamps.
 
 ### Cash Shift
 
-Cash payments need an open cash shift. An admin or waiter opens it with the cash in the counter and counts the cash when closing.
+Every payment method classified as Cash is a cash drawer with its own shifts. Cash payments need an open shift for the chosen drawer. An admin or waiter opens it with the cash in the drawer and counts the cash when closing. Cash can be moved between drawers.
 
 The system adds up customer payments, refunds, supplier payments, expenses and salaries paid from the counter, and shows whether cash is short or extra.
 

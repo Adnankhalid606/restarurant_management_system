@@ -8,6 +8,7 @@
 require_once __DIR__ . "/order-service.php";
 $payment_modal_action = $payment_modal_action ?? 'pay.php';
 $payment_modal_return_to = $payment_modal_return_to ?? 'index';
+require_once __DIR__ . "/shift-service.php";
 $active_methods = $active_methods ?? [];
 ?>
 <!-- Modal: Collect Payment & Adjustments -->
@@ -159,7 +160,7 @@ $active_methods = $active_methods ?? [];
                                 <option value="">-- Choose Active Method --</option>
                                 <?php foreach ($active_methods as $m) { ?>
                                     <option value="<?php echo (int)$m['id']; ?>">
-                                        <?php echo htmlspecialchars($m['name'] . ' (' . $m['classification'] . ')', ENT_QUOTES, 'UTF-8'); ?>
+                                        <?php echo htmlspecialchars($m['name'] . ' (' . $m['classification'] . ')' . drawer_hint($conn, $m), ENT_QUOTES, 'UTF-8'); ?>
                                     </option>
                                 <?php } ?>
                             </select>

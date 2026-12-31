@@ -56,7 +56,7 @@ mysqli_stmt_bind_param(
 );
 
 mysqli_stmt_execute($stmt);
-set_counter_payment($conn, "expense", $id, 0.0, $expense["expense_head"] . " (deleted)");
+set_counter_payment($conn, "expense", $id, 0, 0.0, $expense["expense_head"] . " (deleted)");
 log_activity($conn, "deleted", "expense", $id, $expense["expense_head"] . ", Rs. " . number_format((float) $expense["amount"], 2)
     . ", " . $expense["expense_date"] . ". Reason: " . $reason);
 mysqli_commit($conn);

@@ -63,9 +63,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             mysqli_begin_transaction($conn);
             mysqli_stmt_execute($stmt);
             $expense_id = (int) mysqli_insert_id($conn);
-            if (isset($_POST["from_counter"])) {
-                set_counter_payment($conn, "expense", $expense_id, $amount, $expense_head);
-            }
+            set_counter_payment($conn, "expense", $expense_id, posted_counter(), $amount, $expense_head);
             log_activity($conn, "created", "expense", $expense_id, "$expense_head, Rs. " . number_format($amount, 2) . ", $expense_date");
             mysqli_commit($conn);
 
@@ -232,8 +230,8 @@ $posted_date = $_POST["expense_date"] ?? date("Y-m-d");
                             <div class="form-text text-muted small">Optional particulars, invoice/bill numbers, or notes.</div>
                         </div>
 
-                        <div class="col-12">
-                            <?php render_counter_checkbox($conn, isset($_POST["from_counter"])); ?>
+                        <div class="col-12 col-md-6">
+                            <?php render_counter_select($conn, posted_counter()); ?>
                         </div>
                     </div>
                 </div>

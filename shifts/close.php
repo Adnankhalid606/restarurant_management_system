@@ -17,25 +17,29 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 mysqli_begin_transaction($conn);
-$shift = get_open_shift($conn, true);
+$id = (int) ($_GET["id"] ?? 0);
+$stmt = mysqli_prepare($conn, "SELECT * FROM cash_shifts WHERE id = ? AND open_slot = 1 FOR UPDATE");
+mysqli_stmt_bind_param($stmt, "i", $id);
+mysqli_stmt_execute($stmt);
+$shift = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 if (!$shift || ($_SESSION["role"] !== "admin" && (int) $shift["opened_by"] !== $user_id)) {
     mysqli_rollback($conn);
-    $_SESSION["error"] = $shift ? "Only an admin or the person who opened this shift can close it." : "No cash shift is open.";
+    $_SESSION["error"] = $shift ? "Only an admin or the person who opened this shift can close it." : "This cash shift is not open.";
     header("Location: index.php");
     exit;
 }
+
+$drawer = get_drawer_name($conn, (int) $shift["payment_method_id"]);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $counted = posted_cash("counted_cash");
     $left = posted_cash("cash_left");
     $note = is_string($_POST["note"] ?? null) ? mb_substr(trim($_POST["note"]), 0, 255) : "";
 
-    if ((int) ($_POST["id"] ?? 0) !== (int) $shift["id"]) {
-        $error = "This form belongs to another shift. Please count the open shift again.";
-    } elseif ($counted === null || $left === null) {
-        $error = "Please enter valid amounts for the counted cash and the cash left in the counter.";
+    if ($counted === null || $left === null) {
+        $error = "Please enter valid amounts for the counted cash and the cash left in the drawer.";
     } elseif ($left > $counted) {
-        $error = "The cash left in the counter cannot be more than the cash you counted.";
+        $error = "The cash left in the drawer cannot be more than the cash you counted.";
     } else {
         $expected = get_expected_cash($conn, $shift, true);
         $stmt = mysqli_prepare($conn, "UPDATE cash_shifts
@@ -45,7 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         mysqli_stmt_execute($stmt);
         $difference = round($counted - $expected, 2);
         $result = $difference == 0 ? "exact" : "Rs. " . number_format(abs($difference), 2) . ($difference < 0 ? " short" : " extra");
-        log_activity($conn, "closed", "cash shift", (int) $shift["id"], "Expected Rs. " . number_format($expected, 2) . ", counted Rs. " . number_format($counted, 2) . ", $result");
+        log_activity($conn, "closed", "cash shift", (int) $shift["id"], "$drawer, expected Rs. " . number_format($expected, 2) . ", counted Rs. " . number_format($counted, 2) . ", $result");
         mysqli_commit($conn);
         $_SESSION[$difference == 0 ? "flash_success" : "flash_warning"] = "Shift closed. " . ($difference == 0 ? "The cash is exactly right." : "The cash is $result.");
         finish_form("view.php?id=" . $shift["id"]);
@@ -63,8 +67,8 @@ require_once "../includes/header.php";
 <!-- Page Header Bar -->
 <div class="page-header-bar">
     <div>
-        <h2 class="page-header-title">Close Shift #<?php echo $shift["id"]; ?></h2>
-        <p class="page-header-subtitle">Opened <?php echo formatDateTime($shift["opened_at"]); ?></p>
+        <h2 class="page-header-title">Close <?php echo htmlspecialchars($drawer, ENT_QUOTES, "UTF-8"); ?></h2>
+        <p class="page-header-subtitle">Shift #<?php echo $id; ?>, opened <?php echo formatDateTime($shift["opened_at"]); ?></p>
     </div>
     <a href="index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
         <i class="bi bi-arrow-left"></i>
@@ -78,7 +82,6 @@ require_once "../includes/header.php";
 
 <form method="POST" data-confirm="Close this shift? The count can only be corrected by an admin afterwards." data-confirm-title="Close shift" data-confirm-btn="Close Shift" data-confirm-variant="primary">
     <?php echo csrf_field(); ?>
-    <input type="hidden" name="id" value="<?php echo $shift["id"]; ?>">
     <div class="row g-4">
         <div class="col-12 col-lg-6">
             <div class="pos-card h-100">
@@ -113,7 +116,7 @@ require_once "../includes/header.php";
                         <span class="input-group-text">Rs.</span>
                         <input type="number" class="form-control pos-form-control font-monospace fw-bold" id="countedCash" name="counted_cash" min="0" max="99999999.99" step="0.01" value="<?php echo $posted("counted_cash"); ?>" required>
                     </div>
-                    <label for="cashLeft" class="form-label pos-form-label">Cash left in the counter for the next shift <span class="text-danger">*</span></label>
+                    <label for="cashLeft" class="form-label pos-form-label">Cash left in the drawer for the next shift <span class="text-danger">*</span></label>
                     <div class="input-group mb-1">
                         <span class="input-group-text">Rs.</span>
                         <input type="number" class="form-control pos-form-control font-monospace" id="cashLeft" name="cash_left" min="0" max="99999999.99" step="0.01" value="<?php echo $posted("cash_left"); ?>" required>
