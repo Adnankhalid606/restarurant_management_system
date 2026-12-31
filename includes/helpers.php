@@ -1,6 +1,21 @@
 <?php
 
 date_default_timezone_set('Asia/Karachi');
+
+const MIN_PASSWORD_LENGTH = 8;
+
+/** True only for a real calendar date written as YYYY-MM-DD. */
+function is_valid_date(string $value): bool
+{
+    $date = DateTime::createFromFormat('!Y-m-d', $value);
+    return $date !== false && $date->format('Y-m-d') === $value;
+}
+
+/** True for HH:MM or HH:MM:SS (24-hour). */
+function is_valid_time(string $value): bool
+{
+    return preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $value) === 1;
+}
 if (!function_exists('formatDate')) {
     /**
      * Format a date value to standard presentation format: "Sep 28, 2026"
@@ -576,7 +591,8 @@ if (!function_exists('create_raw_material_with_opening_stock')) {
         int $unit_id,
         string $current_stock_raw,
         string $minimum_stock_raw,
-        int $acting_user_id
+        int $acting_user_id,
+        string $opening_cost_raw = ""
     ): array {
         $name = trim($name);
         $current_stock_raw = trim($current_stock_raw);
@@ -627,14 +643,25 @@ if (!function_exists('create_raw_material_with_opening_stock')) {
         $minimum_stock = (float) $minimum_stock_raw;
         $created_by = ($acting_user_id > 0) ? $acting_user_id : null;
 
+        // Opening stock without a cost would understate food cost and overstate profit
+        $opening_cost = 0.0;
+        if ($current_stock > 0) {
+            $opening_cost_raw = trim($opening_cost_raw);
+            if (!preg_match('/^\d{1,8}(\.\d{1,4})?$/', $opening_cost_raw) || (float) $opening_cost_raw <= 0) {
+                return ['success' => false, 'material_id' => 0, 'error' => 'Please enter the cost per unit of the opening stock (greater than zero).'];
+            }
+            $opening_cost = (float) $opening_cost_raw;
+        }
+        $opening_total = round($current_stock * $opening_cost, 2);
+
         mysqli_begin_transaction($conn);
         try {
-            $sql = "INSERT INTO raw_materials (name, unit, unit_id, current_stock, minimum_stock) VALUES (?, ?, ?, ?, ?)";
+            $sql = "INSERT INTO raw_materials (name, unit, unit_id, current_stock, minimum_stock, current_unit_cost) VALUES (?, ?, ?, ?, ?, ?)";
             $stmt = mysqli_prepare($conn, $sql);
             if (!$stmt) {
                 throw new Exception("Failed to prepare raw material insert: " . mysqli_error($conn));
             }
-            mysqli_stmt_bind_param($stmt, "ssidd", $name, $unit_symbol, $unit_id, $current_stock, $minimum_stock);
+            mysqli_stmt_bind_param($stmt, "ssiddd", $name, $unit_symbol, $unit_id, $current_stock, $minimum_stock, $opening_cost);
             if (!mysqli_stmt_execute($stmt)) {
                 $err = mysqli_error($conn);
                 mysqli_stmt_close($stmt);
@@ -646,12 +673,12 @@ if (!function_exists('create_raw_material_with_opening_stock')) {
             if ($current_stock > 0) {
                 $tx_sql = "INSERT INTO inventory_transactions
                            (raw_material_id, type, quantity, unit_cost, total_cost, reference_type, reference_id, created_by, notes)
-                           VALUES (?, 'opening_balance', ?, 0.0000, 0.00, 'raw_material', ?, ?, 'Opening stock recorded on material creation')";
+                           VALUES (?, 'opening_balance', ?, ?, ?, 'raw_material', ?, ?, 'Opening stock recorded on material creation')";
                 $tx_stmt = mysqli_prepare($conn, $tx_sql);
                 if (!$tx_stmt) {
                     throw new Exception("Failed to prepare opening balance transaction: " . mysqli_error($conn));
                 }
-                mysqli_stmt_bind_param($tx_stmt, "idii", $material_id, $current_stock, $material_id, $created_by);
+                mysqli_stmt_bind_param($tx_stmt, "idddii", $material_id, $current_stock, $opening_cost, $opening_total, $material_id, $created_by);
                 if (!mysqli_stmt_execute($tx_stmt)) {
                     $err = mysqli_error($conn);
                     mysqli_stmt_close($tx_stmt);

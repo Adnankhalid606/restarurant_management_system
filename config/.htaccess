@@ -1,0 +1,2 @@
+# PHP reads these files directly; browsers must not
+Require all denied

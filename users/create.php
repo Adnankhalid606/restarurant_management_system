@@ -29,6 +29,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please enter a valid email address.";
     } elseif (!preg_match('/^[a-z0-9_.-]{3,30}$/', $username)) {
         $error = "Username must be 3–30 characters and contain only lowercase letters, numbers, underscores, dots, or hyphens.";
+    } elseif (strlen($password) < MIN_PASSWORD_LENGTH) {
+        $error = "Password must be at least " . MIN_PASSWORD_LENGTH . " characters.";
     } elseif (!in_array($role, $valid_roles, true)) {
         $error = "Invalid system role selected.";
     } else {
@@ -56,6 +58,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         VALUES (?, ?, ?, ?, ?)";
 
                 $stmt = mysqli_prepare($conn, $sql);
+                $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
                 mysqli_stmt_bind_param(
                     $stmt,
@@ -63,7 +66,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $name,
                     $username,
                     $email,
-                    $password,
+                    $password_hash,
                     $role
                 );
 
@@ -196,6 +199,7 @@ require_once "../includes/header.php";
                                 </span>
                                 <input type="password"
                                     name="password"
+                                    minlength="<?php echo MIN_PASSWORD_LENGTH; ?>"
                                     class="form-control"
                                     placeholder="Enter user password"
                                     required>

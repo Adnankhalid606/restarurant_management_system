@@ -100,8 +100,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         : null;
 
     $order_type = $_POST["order_type"] ?? "";
-    $status = $_POST["status"] ?? "";
-    
+
 
 
     // Set waiter
@@ -192,21 +191,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
 
-    // Validate status
-    $allowed_statuses = [
-        "pending",
-        "preparing",
-        "ready",
-        "completed",
-        "cancelled"
-    ];
-
-    if (!in_array($status, $allowed_statuses, true)) {
-        $_SESSION["error"] = "Invalid status.";
-        header("Location: edit.php?id=" . $id);
-        exit;
-    }
-
     // Remove table if needed
     if ($order_type !== "dine_in") {
         $table_id = null;
@@ -246,222 +230,112 @@ try {
         throw new Exception("Security Notice: Cancelled orders are closed and read-only. No fields can be modified.");
     }
 
-    // 3. Lock associated bill and check invoice_payments while lock is held
-    $linked_bill = null;
-    $payment_count = 0;
-    $total_paid = 0.0;
-
-    $bill_stmt = mysqli_prepare($conn, "SELECT id, invoice_number, payment_status, total_amount FROM bills WHERE order_id = ? FOR UPDATE");
-    if (!$bill_stmt) {
-        error_log("orders/edit.php prepare bill lock failed: " . mysqli_error($conn));
-        throw new Exception("A database error occurred while checking the associated invoice.");
-    }
-    mysqli_stmt_bind_param($bill_stmt, "i", $id);
-    if (!mysqli_stmt_execute($bill_stmt)) {
-        error_log("orders/edit.php execute bill lock failed: " . mysqli_stmt_error($bill_stmt));
-        throw new Exception("A database error occurred while checking the associated invoice.");
-    }
-    $bill_res = mysqli_stmt_get_result($bill_stmt);
-    if ($bill_res && $b_row = mysqli_fetch_assoc($bill_res)) {
-        $linked_bill = $b_row;
-        $pay_stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS payment_count, COALESCE(SUM(amount), 0) AS total_paid FROM invoice_payments WHERE bill_id = ?");
-        if (!$pay_stmt) {
-            error_log("orders/edit.php prepare payment check failed: " . mysqli_error($conn));
-            throw new Exception("A database error occurred while checking invoice payments.");
-        }
-        mysqli_stmt_bind_param($pay_stmt, "i", $linked_bill['id']);
-        if (!mysqli_stmt_execute($pay_stmt)) {
-            error_log("orders/edit.php execute payment check failed: " . mysqli_stmt_error($pay_stmt));
-            throw new Exception("A database error occurred while checking invoice payments.");
-        }
-        $pay_res = mysqli_stmt_get_result($pay_stmt);
-        if ($pay_res && $pay_row = mysqli_fetch_assoc($pay_res)) {
-            $payment_count = (int) ($pay_row['payment_count'] ?? 0);
-            $total_paid = (float) ($pay_row['total_paid'] ?? 0);
-        }
-        mysqli_stmt_close($pay_stmt);
-    }
-    mysqli_stmt_close($bill_stmt);
-
-    $inv_label = ($linked_bill && !empty($linked_bill['invoice_number'])) ? $linked_bill['invoice_number'] : ($linked_bill ? ('Bill #' . $linked_bill['id']) : 'Invoice');
-
-    // 4. Integrity Safeguard: An order with recorded payments cannot be cancelled
-    if ($status === "cancelled") {
-        if ($payment_count > 0 || $total_paid > 0 || ($linked_bill && $linked_bill["payment_status"] === "paid") || $locked_order["payment_status"] === "paid") {
-            throw new Exception("Security Notice: Cannot cancel Order #$id because recorded payments exist on $inv_label. A payment reversal or refund must be processed through an authorized accounting workflow before cancellation.");
-        }
-    }
-
-    // 5. Integrity Safeguard: An order in ready status with recorded payments cannot be demoted to pending or preparing
-    if ($locked_order["status"] === "ready" && in_array($status, ["pending", "preparing"], true)) {
-        if ($payment_count > 0 || $total_paid > 0 || ($linked_bill && $linked_bill["payment_status"] === "paid")) {
-            throw new Exception("Security Notice: Cannot revert Order #$id to " . ucfirst($status) . " because recorded payments exist on $inv_label. A payment reversal or refund must be processed through an authorized accounting workflow before modifying status.");
-        }
-    }
+    // Status is deliberately not editable here: only the kitchen workflow may change it,
+    // because completing or cancelling an order also moves stock, tables and invoices.
 
     $old_table_id = !empty($locked_order["table_id"])
         ? (int) $locked_order["table_id"]
         : null;
     $new_table_id = $table_id;
 
-    if ($status === "cancelled") {
+    // Check new table
 
-        // Release old table if assigned
-        if ($old_table_id !== null) {
+    if (
+        $new_table_id !== null &&
+        $new_table_id !== $old_table_id
+    ) {
 
-            $sql = "UPDATE restaurant_tables
-                    SET status = 'available'
-                    WHERE id = ?";
+        $sql = "SELECT status
+                FROM restaurant_tables
+                WHERE id = ?";
 
-            $stmt = mysqli_prepare($conn, $sql);
-            if (!$stmt) {
-                error_log("orders/edit.php prepare release table failed: " . mysqli_error($conn));
-                throw new Exception("A database error occurred while updating table availability.");
-            }
-
-            mysqli_stmt_bind_param(
-                $stmt,
-                "i",
-                $old_table_id
-            );
-
-            if (!mysqli_stmt_execute($stmt)) {
-                error_log("orders/edit.php execute release table failed: " . mysqli_stmt_error($stmt));
-                throw new Exception("A database error occurred while updating table availability.");
-            }
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            error_log("orders/edit.php prepare table check failed: " . mysqli_error($conn));
+            throw new Exception("A database error occurred while checking table availability.");
         }
 
-        // If an unpaid draft bill exists with 0 payments, safely delete it
-        if ($linked_bill && $payment_count === 0) {
-            $del_stmt = mysqli_prepare($conn, "DELETE FROM bills WHERE id = ?");
-            if (!$del_stmt) {
-                error_log("orders/edit.php prepare delete bill failed: " . mysqli_error($conn));
-                throw new Exception("A database error occurred while removing the uncollected draft invoice.");
-            }
-            mysqli_stmt_bind_param($del_stmt, "i", $linked_bill['id']);
-            if (!mysqli_stmt_execute($del_stmt)) {
-                error_log("orders/edit.php execute delete bill failed: " . mysqli_stmt_error($del_stmt));
-                throw new Exception("A database error occurred while removing the uncollected draft invoice.");
-            }
-            mysqli_stmt_close($del_stmt);
+        mysqli_stmt_bind_param(
+            $stmt,
+            "i",
+            $new_table_id
+        );
+
+        if (!mysqli_stmt_execute($stmt)) {
+            error_log("orders/edit.php execute table check failed: " . mysqli_stmt_error($stmt));
+            throw new Exception("A database error occurred while checking table availability.");
         }
 
-    } else {
+        $result = mysqli_stmt_get_result($stmt);
 
-        // If demoting from ready to pending/preparing with 0 payments, delete draft bill
-        if ($locked_order["status"] === "ready" && in_array($status, ["pending", "preparing"], true) && $linked_bill && $payment_count === 0) {
-            $del_stmt = mysqli_prepare($conn, "DELETE FROM bills WHERE id = ?");
-            if (!$del_stmt) {
-                error_log("orders/edit.php prepare delete draft bill failed: " . mysqli_error($conn));
-                throw new Exception("A database error occurred while removing the uncollected draft invoice.");
-            }
-            mysqli_stmt_bind_param($del_stmt, "i", $linked_bill['id']);
-            if (!mysqli_stmt_execute($del_stmt)) {
-                error_log("orders/edit.php execute delete draft bill failed: " . mysqli_stmt_error($del_stmt));
-                throw new Exception("A database error occurred while removing the uncollected draft invoice.");
-            }
-            mysqli_stmt_close($del_stmt);
+        $new_table = mysqli_fetch_assoc($result);
+
+        if (!$new_table) {
+            throw new Exception("Table not found.");
         }
 
-        // Check new table
+        if ($new_table["status"] !== "available") {
+            throw new Exception("Selected table is not available.");
+        }
+    }
 
-        if (
-            $new_table_id !== null &&
-            $new_table_id !== $old_table_id
-        ) {
 
-            $sql = "SELECT status
-                    FROM restaurant_tables
-                    WHERE id = ?";
+    // Release old table
 
-            $stmt = mysqli_prepare($conn, $sql);
-            if (!$stmt) {
-                error_log("orders/edit.php prepare table check failed: " . mysqli_error($conn));
-                throw new Exception("A database error occurred while checking table availability.");
-            }
+    if (
+        $old_table_id !== null &&
+        $old_table_id !== $new_table_id
+    ) {
 
-            mysqli_stmt_bind_param(
-                $stmt,
-                "i",
-                $new_table_id
-            );
+        $sql = "UPDATE restaurant_tables
+                SET status = 'available'
+                WHERE id = ?";
 
-            if (!mysqli_stmt_execute($stmt)) {
-                error_log("orders/edit.php execute table check failed: " . mysqli_stmt_error($stmt));
-                throw new Exception("A database error occurred while checking table availability.");
-            }
-
-            $result = mysqli_stmt_get_result($stmt);
-
-            $new_table = mysqli_fetch_assoc($result);
-
-            if (!$new_table) {
-                throw new Exception("Table not found.");
-            }
-
-            if ($new_table["status"] !== "available") {
-                throw new Exception("Selected table is not available.");
-            }
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            error_log("orders/edit.php prepare release old table failed: " . mysqli_error($conn));
+            throw new Exception("A database error occurred while releasing the previous table.");
         }
 
+        mysqli_stmt_bind_param(
+            $stmt,
+            "i",
+            $old_table_id
+        );
 
-        // Release old table
+        if (!mysqli_stmt_execute($stmt)) {
+            error_log("orders/edit.php execute release old table failed: " . mysqli_stmt_error($stmt));
+            throw new Exception("A database error occurred while releasing the previous table.");
+        }
+    }
 
-        if (
-            $old_table_id !== null &&
-            $old_table_id !== $new_table_id
-        ) {
 
-            $sql = "UPDATE restaurant_tables
-                    SET status = 'available'
-                    WHERE id = ?";
+    // Occupy new table
 
-            $stmt = mysqli_prepare($conn, $sql);
-            if (!$stmt) {
-                error_log("orders/edit.php prepare release old table failed: " . mysqli_error($conn));
-                throw new Exception("A database error occurred while releasing the previous table.");
-            }
+    if (
+        $new_table_id !== null &&
+        $new_table_id !== $old_table_id
+    ) {
 
-            mysqli_stmt_bind_param(
-                $stmt,
-                "i",
-                $old_table_id
-            );
+        $sql = "UPDATE restaurant_tables
+                SET status = 'occupied'
+                WHERE id = ?";
 
-            if (!mysqli_stmt_execute($stmt)) {
-                error_log("orders/edit.php execute release old table failed: " . mysqli_stmt_error($stmt));
-                throw new Exception("A database error occurred while releasing the previous table.");
-            }
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            error_log("orders/edit.php prepare occupy new table failed: " . mysqli_error($conn));
+            throw new Exception("A database error occurred while occupying the selected table.");
         }
 
+        mysqli_stmt_bind_param(
+            $stmt,
+            "i",
+            $new_table_id
+        );
 
-        // Occupy new table
-
-        if (
-            $new_table_id !== null &&
-            $new_table_id !== $old_table_id
-        ) {
-
-            $sql = "UPDATE restaurant_tables
-                    SET status = 'occupied'
-                    WHERE id = ?";
-
-            $stmt = mysqli_prepare($conn, $sql);
-            if (!$stmt) {
-                error_log("orders/edit.php prepare occupy new table failed: " . mysqli_error($conn));
-                throw new Exception("A database error occurred while occupying the selected table.");
-            }
-
-            mysqli_stmt_bind_param(
-                $stmt,
-                "i",
-                $new_table_id
-            );
-
-            if (!mysqli_stmt_execute($stmt)) {
-                error_log("orders/edit.php execute occupy new table failed: " . mysqli_stmt_error($stmt));
-                throw new Exception("A database error occurred while occupying the selected table.");
-            }
+        if (!mysqli_stmt_execute($stmt)) {
+            error_log("orders/edit.php execute occupy new table failed: " . mysqli_stmt_error($stmt));
+            throw new Exception("A database error occurred while occupying the selected table.");
         }
     }
 
@@ -472,8 +346,7 @@ try {
             SET customer_id = ?,
                 table_id = ?,
                 waiter_id = ?,
-                order_type = ?,
-                status = ?
+                order_type = ?
             WHERE id = ?";
 
     $stmt = mysqli_prepare($conn, $sql);
@@ -484,23 +357,17 @@ try {
 
     mysqli_stmt_bind_param(
         $stmt,
-        "iiissi",
+        "iiisi",
         $customer_id,
         $table_id,
         $waiter_id,
         $order_type,
-        $status,
         $id
     );
 
     if (!mysqli_stmt_execute($stmt)) {
         error_log("orders/edit.php execute update order failed: " . mysqli_stmt_error($stmt));
         throw new Exception("A database error occurred while updating the order.");
-    }
-
-    // Automatically generate customer invoice if order transitioned to ready or completed
-    if ($status === 'ready' || $status === 'completed') {
-        ensureOrderInvoice($conn, $id);
     }
 
     mysqli_commit($conn);
@@ -651,8 +518,6 @@ require_once "../includes/header.php";
                     <span class="pos-card-title"><i class="bi bi-receipt me-2 text-primary"></i>Order Summary</span>
                 </div>
                 <div class="pos-card-body">
-                    <input type="hidden" name="status" value="<?php echo htmlspecialchars($order["status"], ENT_QUOTES, 'UTF-8'); ?>">
-
                     <!-- Readonly Order Summary Card -->
                     <div class="order-summary-box mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">

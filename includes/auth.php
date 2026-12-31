@@ -66,11 +66,11 @@ if (isset($_SESSION["last_activity"]) && ($now - (int)$_SESSION["last_activity"]
 // Update activity timestamp for active session
 $_SESSION["last_activity"] = $now;
 
-// 3. User Active Status Check in Database
+// 3. Check active status and refresh the role on every request, so changes apply immediately
 require_once __DIR__ . "/../config/database.php";
 
 $user_id = (int) $_SESSION["user_id"];
-$auth_stmt = mysqli_prepare($conn, "SELECT is_active FROM users WHERE id = ? LIMIT 1");
+$auth_stmt = mysqli_prepare($conn, "SELECT is_active, role FROM users WHERE id = ? LIMIT 1");
 
 if ($auth_stmt) {
     mysqli_stmt_bind_param($auth_stmt, "i", $user_id);
@@ -109,5 +109,7 @@ if ($auth_stmt) {
         header("Location: " . get_login_url(["error" => "deactivated"]));
         exit;
     }
+
+    $_SESSION["role"] = $auth_user["role"];
 }
 

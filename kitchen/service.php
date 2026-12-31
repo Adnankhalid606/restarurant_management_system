@@ -5,7 +5,53 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../includes/order-service.php';
+
+if (!function_exists('record_cancelled_order_wastage')) {
+    /**
+     * Deduct a cancelled order's recipe ingredients and record them as wastage.
+     * Never blocks the cancellation: if stock is short, only what is left is deducted.
+     */
+    function record_cancelled_order_wastage(mysqli $conn, int $order_id): void
+    {
+        $stmt = mysqli_prepare($conn, "SELECT ri.raw_material_id, SUM(oi.quantity * ri.quantity) AS quantity
+            FROM order_items oi
+            JOIN recipes r ON r.menu_item_id = oi.menu_item_id
+            JOIN recipe_items ri ON ri.recipe_id = r.id
+            WHERE oi.order_id = ?
+            GROUP BY ri.raw_material_id
+            ORDER BY ri.raw_material_id");
+        mysqli_stmt_bind_param($stmt, 'i', $order_id);
+        mysqli_stmt_execute($stmt);
+        $ingredients = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+
+        $lock_stmt = mysqli_prepare($conn, "SELECT current_stock, current_unit_cost FROM raw_materials WHERE id = ? FOR UPDATE");
+        $stock_stmt = mysqli_prepare($conn, "UPDATE raw_materials SET current_stock = current_stock - ? WHERE id = ?");
+        $log_stmt = mysqli_prepare($conn, "INSERT INTO inventory_transactions
+            (raw_material_id, type, quantity, unit_cost, total_cost, reference_type, reference_id, created_by, notes, adjustment_reason)
+            VALUES (?, 'adjustment_out', ?, ?, ?, 'order', ?, ?, 'Order cancelled after cooking started', 'wastage')");
+        $user_id = (int) ($_SESSION['user_id'] ?? 0) ?: null;
+
+        foreach ($ingredients as $ingredient) {
+            $material_id = (int) $ingredient['raw_material_id'];
+            mysqli_stmt_bind_param($lock_stmt, 'i', $material_id);
+            mysqli_stmt_execute($lock_stmt);
+            $material = mysqli_fetch_assoc(mysqli_stmt_get_result($lock_stmt));
+
+            $quantity = round(min((float) $ingredient['quantity'], (float) $material['current_stock']), 3);
+            if ($quantity <= 0) {
+                continue;
+            }
+            $unit_cost = (float) $material['current_unit_cost'];
+            $total_cost = round($quantity * $unit_cost, 2);
+
+            mysqli_stmt_bind_param($stock_stmt, 'di', $quantity, $material_id);
+            mysqli_stmt_execute($stock_stmt);
+            mysqli_stmt_bind_param($log_stmt, 'idddii', $material_id, $quantity, $unit_cost, $total_cost, $order_id, $user_id);
+            mysqli_stmt_execute($log_stmt);
+        }
+    }
+}
 
 if (!function_exists('transitionKitchenOrderStatus')) {
     /**
@@ -75,7 +121,7 @@ if (!function_exists('transitionKitchenOrderStatus')) {
             }
             // Protect order cancellation against active payments and orphaned invoices
             if ($target_status === 'cancelled') {
-                $bill_stmt = mysqli_prepare($conn, "SELECT id, invoice_number, payment_status, total_amount FROM bills WHERE order_id = ? FOR UPDATE");
+                $bill_stmt = mysqli_prepare($conn, "SELECT id, invoice_number, payment_status, subtotal, tax, total_amount FROM bills WHERE order_id = ? FOR UPDATE");
                 mysqli_stmt_bind_param($bill_stmt, "i", $order_id);
                 mysqli_stmt_execute($bill_stmt);
                 $linked_bill = mysqli_fetch_assoc(mysqli_stmt_get_result($bill_stmt));
@@ -91,17 +137,31 @@ if (!function_exists('transitionKitchenOrderStatus')) {
                     $payment_count = (int) $pay_data['payment_count'];
                     $total_paid = (float) $pay_data['total_paid'];
 
-                    if ($payment_count > 0 || $total_paid > 0 || $linked_bill['payment_status'] === 'paid' || $order['payment_status'] === 'paid') {
-                        throw new Exception("Cannot cancel Order #$order_id: Recorded payments exist on $inv_label (Rs. " . number_format($total_paid, 2) . " collected). A payment reversal/refund must be handled through an authorized process before cancellation.");
+                    if ($total_paid > 0) {
+                        throw new Exception("Cannot cancel Order #$order_id: Recorded payments exist on $inv_label (Rs. " . number_format($total_paid, 2) . " collected). An admin must refund the payment from the invoice page before cancellation.");
                     }
 
-                    // Invoice exists with zero payments: safely remove uncollected invoice within same transaction
-                    $del_bill_stmt = mysqli_prepare($conn, "DELETE FROM bills WHERE id = ?");
-                    mysqli_stmt_bind_param($del_bill_stmt, "i", $linked_bill['id']);
-                    if (!mysqli_stmt_execute($del_bill_stmt)) {
-                        throw new Exception("Failed to remove uncollected invoice for Order #$order_id: " . mysqli_error($conn));
+                    if ($payment_count > 0 || $linked_bill['payment_status'] === 'paid') {
+                        // Payments were taken and refunded: keep the invoice as history, closed at zero
+                        if ((float) $linked_bill['total_amount'] > 0) {
+                            log_bill_adjustment($conn, (int) $linked_bill['id'], 'void', (float) $linked_bill['total_amount'], 'Order cancelled');
+                            reduce_bill_total($conn, $linked_bill, 0);
+                        }
+                        sync_bill_payment_status($conn, (int) $linked_bill['id'], $order_id);
+                    } else {
+                        // No money was ever taken: remove the uncollected invoice within the same transaction
+                        $del_bill_stmt = mysqli_prepare($conn, "DELETE FROM bills WHERE id = ?");
+                        mysqli_stmt_bind_param($del_bill_stmt, "i", $linked_bill['id']);
+                        mysqli_stmt_execute($del_bill_stmt);
                     }
+                } elseif ($order['payment_status'] === 'paid') {
+                    throw new Exception("Cannot cancel Order #$order_id: it is recorded as paid.");
                 }
+            }
+
+            // Ingredients of food already being cooked are lost when the order is cancelled
+            if ($target_status === 'cancelled' && $current_status !== 'pending') {
+                record_cancelled_order_wastage($conn, $order_id);
             }
 
             // If completing the order, consume inventory according to recipe requirements
@@ -140,6 +200,9 @@ if (!function_exists('transitionKitchenOrderStatus')) {
                         $required_ingredients[$raw_material_id]['quantity'] += $required_quantity;
                     }
                 }
+
+                // Same lock order as new orders, so the two cannot deadlock
+                ksort($required_ingredients);
 
                 // Check stock availability, capture moving average unit costs, and validate UOM compliance with row-level lock
                 $ingredient_costs = [];

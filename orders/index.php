@@ -300,7 +300,7 @@ require_once "../includes/header.php";
                                                             'total_amount' => $bill_total,
                                                             'total_paid' => $paid_amt,
                                                             'balance' => $balance,
-                                                            'payment_count' => (int)$order['invoice_payment_count']
+                                                            'payment_count' => $paid_amt > 0 ? (int)$order['invoice_payment_count'] : 0
                                                         ]), ENT_QUOTES, 'UTF-8'); ?>)">
                                                     <i class="bi bi-wallet2"></i>
                                                 </button>

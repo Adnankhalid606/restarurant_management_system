@@ -32,7 +32,8 @@ $sql = "SELECT
             restaurant_tables.table_number,
             users.name AS waiter_name,
             COUNT(order_items.id) AS total_items,
-            COALESCE(SUM(order_items.quantity), 0) AS total_quantity
+            COALESCE(SUM(order_items.quantity), 0) AS total_quantity,
+            MAX(order_items.added_at) AS last_added_at
 
         FROM orders
 
@@ -221,6 +222,7 @@ $total_active = count($active_orders);
                 <div class="alert alert-warning py-2 px-3 small border-warning-subtle mb-3">
                     <i class="bi bi-info-circle me-1"></i>
                     This will remove the ticket from the active kitchen workflow and release any associated dining table.
+                    If cooking has started, its ingredients are recorded as wastage.
                 </div>
                 <div class="small text-muted" id="cancelOrderMetaText">
                     Customer: Walk-in &bull; Dine-in
@@ -260,9 +262,10 @@ document.addEventListener('DOMContentLoaded', function() {
         alertDiv.setAttribute('role', 'alert');
         alertDiv.innerHTML = `
             <i class="bi ${isSuccess ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} fs-5 flex-shrink-0"></i>
-            <div class="small fw-medium">${message}</div>
+            <div class="small fw-medium"></div>
             <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
         `;
+        alertDiv.querySelector('.fw-medium').textContent = message;
         container.appendChild(alertDiv);
 
         setTimeout(() => {

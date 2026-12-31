@@ -92,6 +92,7 @@ $sql = "SELECT
             order_items.quantity,
             order_items.unit_price,
             order_items.subtotal,
+            order_items.added_at,
             menu_items.name AS menu_item_name
 
         FROM order_items
@@ -181,11 +182,27 @@ $pay_class = match($order["payment_status"]) {
             Placed on <?php echo formatDateTime($order["created_at"]); ?>
         </p>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         <a href="index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
             <i class="bi bi-arrow-left"></i>
             <span>Back to Orders</span>
         </a>
+        <?php if (in_array($order["status"], ["pending", "preparing", "ready"], true) && $order["payment_status"] !== "paid" && $linked_paid_total <= 0) { ?>
+            <a href="add-items.php?id=<?php echo $id; ?>" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+                <i class="bi bi-plus-lg"></i>
+                <span>Add Items</span>
+            </a>
+        <?php } ?>
+        <?php if (!$linked_bill && in_array($order["status"], ["ready", "completed"], true)) { ?>
+            <form method="POST" action="../invoices/create.php" class="d-inline m-0 p-0">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="order_id" value="<?php echo $id; ?>">
+                <button type="submit" class="btn btn-success btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-receipt"></i>
+                    <span>Generate Invoice</span>
+                </button>
+            </form>
+        <?php } ?>
         <a href="edit.php?id=<?php echo $id; ?>" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1">
             <i class="bi bi-pencil"></i>
             <span>Edit Order</span>
@@ -199,6 +216,10 @@ $pay_class = match($order["payment_status"]) {
             <span>Thermal Print</span>
         </button>
     </div>
+</div>
+
+<div class="d-print-none">
+    <?php require "../includes/flash-messages.php"; ?>
 </div>
 
 <div class="row g-4 d-print-none">
@@ -225,6 +246,9 @@ $pay_class = match($order["payment_status"]) {
                                     <td>
                                         <div class="fw-medium text-dark">
                                             <?php echo htmlspecialchars($item["menu_item_name"], ENT_QUOTES, 'UTF-8'); ?>
+                                            <?php if (!empty($item["added_at"])) { ?>
+                                                <span class="badge bg-info-subtle text-primary border border-info-subtle ms-1">Added <?php echo date("h:i A", strtotime($item["added_at"])); ?></span>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                     <td class="text-center">

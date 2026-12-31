@@ -96,8 +96,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     // 5. Validate disbursement date
-    if ($error === "" && $posted_salary_date === "") {
-        $error = "Disbursement date is required.";
+    if ($error === "" && !is_valid_date($posted_salary_date)) {
+        $error = "Please enter a valid disbursement date.";
     }
 
     // Insert salary if all validations pass

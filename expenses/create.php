@@ -30,6 +30,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Expense amount exceeds the maximum permitted limit of 99,999,999.99.";
     } elseif ($expense_date === "") {
         $error = "Expense transaction date is required.";
+    } elseif (!is_valid_date($expense_date)) {
+        $error = "Please enter a valid expense date.";
     } else {
         $amount = round((float) $amount_raw, 2);
 

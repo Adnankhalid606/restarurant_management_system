@@ -1,1 +1,11 @@
 ErrorDocument 404 /restarurant_management_system/404.php
+
+# Never list folder contents
+Options -Indexes
+
+# Hidden files and folders (.git, .claude, ...) and private project files
+RedirectMatch 404 "(?i)/\.(?!well-known/)"
+RedirectMatch 404 "(?i)/(config|database|includes)(/|$)"
+<FilesMatch "(?i)\.(sql|md|log|bak|ini|lock|json)$">
+    Require all denied
+</FilesMatch>

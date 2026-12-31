@@ -2,6 +2,7 @@
 
 require_once "../includes/role.php";
 require_once "../config/database.php";
+require_once "../includes/order-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -206,63 +207,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($error === "") {
 
-        mysqli_begin_transaction($conn);
+        begin_order_transaction($conn);
 
         try {
 
-            $total_amount = 0;
+            $built = build_order_items($conn, $menu_item_ids, $quantities);
+            $verified_items = $built["items"];
+            $total_amount = $built["total"];
 
-
-
-            $verified_items = [];
-
-            for ($i = 0; $i < count($menu_item_ids); $i++) {
-
-                $menu_item_id = (int) $menu_item_ids[$i];
-                $quantity = (int) $quantities[$i];
-
-                if ($menu_item_id <= 0 || $quantity <= 0) {
-                    throw new Exception("Invalid menu item or quantity.");
-                }
-
-                $sql = "SELECT id, price
-                        FROM menu_items
-                        WHERE id = ?
-                        AND is_available = 1";
-
-                $stmt = mysqli_prepare($conn, $sql);
-
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    "i",
-                    $menu_item_id
-                );
-
-                mysqli_stmt_execute($stmt);
-
-                $result = mysqli_stmt_get_result($stmt);
-
-                $menu_item = mysqli_fetch_assoc($result);
-
-                if (!$menu_item) {
-                    throw new Exception("Menu item is unavailable.");
-                }
-
-                $unit_price = (float) $menu_item["price"];
-
-                $subtotal = round($unit_price * $quantity, 2);
-
-                $total_amount = round($total_amount + $subtotal, 2);
-
-                $verified_items[] = [
-                    "menu_item_id" => $menu_item_id,
-                    "quantity" => $quantity,
-                    "unit_price" => $unit_price,
-                    "subtotal" => $subtotal
-                ];
-            }
-
-
+            assert_stock_available($conn, $verified_items);
 
             if ($order_type === "dine_in") {
 
@@ -340,39 +293,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 
 
-            foreach ($verified_items as $item) {
-
-                $sql = "INSERT INTO order_items
-                        (
-                            order_id,
-                            menu_item_id,
-                            quantity,
-                            unit_price,
-                            subtotal
-                        )
-                        VALUES
-                        (
-                            ?,
-                            ?,
-                            ?,
-                            ?,
-                            ?
-                        )";
-
-                $stmt = mysqli_prepare($conn, $sql);
-
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    "iiidd",
-                    $order_id,
-                    $item["menu_item_id"],
-                    $item["quantity"],
-                    $item["unit_price"],
-                    $item["subtotal"]
-                );
-
-                mysqli_stmt_execute($stmt);
-            }
+            insert_order_items($conn, $order_id, $verified_items);
 
 
             // Occupy Table

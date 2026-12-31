@@ -5,6 +5,7 @@
  * Expects $active_methods (array of active payment methods),
  * $payment_modal_action (form action URL), and $payment_modal_return_to ('index' | 'orders').
  */
+require_once __DIR__ . "/order-service.php";
 $payment_modal_action = $payment_modal_action ?? 'pay.php';
 $payment_modal_return_to = $payment_modal_return_to ?? 'index';
 $active_methods = $active_methods ?? [];
@@ -83,7 +84,7 @@ $active_methods = $active_methods ?? [];
                                         value="0.00"
                                     >
                                 </div>
-                                <div class="form-text small text-muted">Cannot exceed subtotal.</div>
+                                <div class="form-text small text-muted"><?php echo ($_SESSION["role"] ?? "") === "admin" ? "Cannot exceed subtotal." : "Waiters: up to " . WAITER_MAX_DISCOUNT_PERCENT . "% of the subtotal."; ?></div>
                             </div>
 
                             <div class="col-12 col-md-4">
@@ -114,6 +115,13 @@ $active_methods = $active_methods ?? [];
                                     >
                                 </div>
                                 <div class="form-text small text-muted" id="tax_help_text">Tax: Rs. 0.00</div>
+                            </div>
+
+                            <div class="col-12">
+                                <label for="pay_discount_reason" class="form-label fw-semibold small mb-1">
+                                    Discount Reason <span class="text-muted fw-normal">(Required when a discount is given)</span>
+                                </label>
+                                <input type="text" id="pay_discount_reason" name="discount_reason" class="form-control form-control-sm" maxlength="255">
                             </div>
                         </div>
 
@@ -219,7 +227,11 @@ function openPaymentCollectionModal(data) {
     const discountInput = document.getElementById('pay_discount');
     const taxTypeSelect = document.getElementById('pay_tax_type');
     const taxInput = document.getElementById('pay_tax_input');
+    const discountReason = document.getElementById('pay_discount_reason');
     const lockNotice = document.getElementById('locked_adjustments_notice');
+
+    discountReason.value = '';
+    discountReason.disabled = data.payment_count > 0;
     const badge = document.getElementById('adjustments_status_badge');
     const modalTitle = document.getElementById('modal_title_text');
 

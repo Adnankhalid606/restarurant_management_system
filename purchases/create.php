@@ -38,6 +38,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // Verify supplier selection
     if ($supplier_id <= 0) {
         $error = "Please select a valid supplier.";
+    } elseif (!is_valid_date($purchase_date)) {
+        $error = "Please enter a valid purchase date.";
     } elseif (!in_array($payment_status, ["unpaid", "paid"], true)) {
         $error = "Invalid payment status selected. Full settlement (paid) or credit invoice (unpaid) only.";
     } elseif (
@@ -260,7 +262,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 // Moving Weighted Average Cost (MAC) formula:
                 // new_avg_cost = ((old_stock * old_avg_cost) + (qty * unit_price)) / (old_stock + qty)
                 // If old_stock <= 0 (zero or recovery), new average cost is the purchase unit price.
-                if ($old_stock <= 0) {
+                // Existing stock that never had a cost is valued at this purchase price as well, not at zero.
+                if ($old_stock <= 0 || $old_avg_cost <= 0) {
                     $new_avg_cost = $unit_price;
                 } else {
                     $new_total_val = ($old_stock * $old_avg_cost) + ($qty * $unit_price);

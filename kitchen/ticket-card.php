@@ -73,6 +73,12 @@ if (!function_exists('renderKdsTicketCard')) {
                     <i class="bi bi-person me-1"></i>Guest: <?php echo $customer; ?>
                 </div>
 
+                <?php if (!empty($order['last_added_at'])) { ?>
+                    <div class="badge bg-warning text-dark mb-2 w-100 py-2">
+                        <i class="bi bi-plus-circle me-1"></i>Items added at <?php echo date('h:i A', strtotime($order['last_added_at'])); ?>
+                    </div>
+                <?php } ?>
+
                 <!-- Primary Action Buttons Based on Status -->
                 <div class="d-flex flex-column gap-2 mb-2">
                     <a href="view.php?id=<?php echo $id; ?>" class="btn btn-outline-secondary btn-sm w-100 py-2 fw-medium d-flex align-items-center justify-content-center gap-1">

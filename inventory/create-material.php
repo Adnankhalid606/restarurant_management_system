@@ -23,7 +23,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $unit_id,
         $current_stock_raw,
         $minimum_stock_raw,
-        $acting_user_id
+        $acting_user_id,
+        trim((string) ($_POST["opening_cost"] ?? ""))
     );
 
     if ($res["success"]) {
@@ -50,6 +51,7 @@ $posted_name = $_POST["name"] ?? "";
 $posted_unit_id = (int) ($_POST["unit_id"] ?? 0);
 $posted_current = $_POST["current_stock"] ?? "0";
 $posted_minimum = $_POST["minimum_stock"] ?? "0";
+$posted_cost = $_POST["opening_cost"] ?? "";
 ?>
 
 <!-- Page Header Bar -->
@@ -161,6 +163,23 @@ $posted_minimum = $_POST["minimum_stock"] ?? "0";
                                 required
                             >
                             <div class="form-text text-muted small">Triggers "Low Stock" alert when reached.</div>
+                        </div>
+
+                        <!-- Opening Cost -->
+                        <div class="col-12 col-sm-6">
+                            <label for="openingCost" class="form-label pos-form-label">
+                                Opening Cost per Unit (Rs.)
+                            </label>
+                            <input
+                                type="number"
+                                class="form-control pos-form-control py-2"
+                                id="openingCost"
+                                name="opening_cost"
+                                step="0.0001"
+                                min="0"
+                                value="<?php echo htmlspecialchars($posted_cost, ENT_QUOTES, 'UTF-8'); ?>"
+                            >
+                            <div class="form-text text-muted small">Required when opening stock is more than zero. Used for food cost and profit.</div>
                         </div>
                     </div>
 

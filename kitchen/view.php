@@ -64,6 +64,7 @@ if (!$order) {
 
 $sql = "SELECT
             order_items.quantity,
+            order_items.added_at,
             menu_items.name AS menu_item_name
 
         FROM order_items
@@ -196,9 +197,13 @@ $status_class = match($order["status"]) {
                                     <small class="text-muted">Quantity: <?php echo (int) $item["quantity"]; ?> portion<?php echo ((int)$item["quantity"] > 1) ? 's' : ''; ?></small>
                                 </div>
                             </div>
-                            <span class="badge bg-light text-secondary border text-uppercase flex-shrink-0 ms-2" style="font-size: 0.75rem; letter-spacing: 0.05em;">
-                                Kitchen Item
-                            </span>
+                            <?php if (!empty($item["added_at"])) { ?>
+                                <span class="badge bg-warning text-dark border flex-shrink-0 ms-2">Added <?php echo date("h:i A", strtotime($item["added_at"])); ?></span>
+                            <?php } else { ?>
+                                <span class="badge bg-light text-secondary border text-uppercase flex-shrink-0 ms-2" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+                                    Kitchen Item
+                                </span>
+                            <?php } ?>
                         </div>
                     <?php } ?>
                 <?php } ?>
@@ -291,7 +296,7 @@ $status_class = match($order["status"]) {
                 <?php } ?>
 
                 <?php if (in_array($order["status"], ['pending', 'preparing', 'ready'], true)) { ?>
-                    <form method="POST" onsubmit="return confirm('Are you sure you want to cancel Order #<?php echo $id; ?>? This will release the table and remove the order from the kitchen queue.');">
+                    <form method="POST" onsubmit="return confirm('Are you sure you want to cancel Order #<?php echo $id; ?>? This will release the table and remove the order from the kitchen queue. If cooking has started, its ingredients are recorded as wastage.');">
                         <?php echo csrf_field(); ?>
                         <input type="hidden" name="action_status" value="cancelled">
                         <button type="submit" class="btn btn-outline-danger btn-sm w-100 py-1 d-flex align-items-center justify-content-center gap-1">

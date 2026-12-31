@@ -173,7 +173,8 @@ CREATE TABLE `order_items` (
   `menu_item_id` int(11) NOT NULL,
   `quantity` int(11) NOT NULL,
   `unit_price` decimal(10,2) NOT NULL,
-  `subtotal` decimal(10,2) NOT NULL
+  `subtotal` decimal(10,2) NOT NULL,
+  `added_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -345,16 +346,6 @@ CREATE TABLE `users` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Dumping data for table `users`
---
-
-INSERT INTO `users` (`id`, `name`, `username`, `email`, `password`, `role`, `is_active`, `created_at`) VALUES
-(3, 'Admin', 'admin', 'admin@gmail.com', 'admin123', 'admin', 1, '2026-10-02 22:14:41'),
-(4, 'Waiter', 'waiter', 'waiter@gmail.com', 'waiter123', 'waiter', 1, '2026-10-02 22:16:40'),
-(5, 'Kitchen', 'kitchen', 'kitchen@gmail.com', 'kitchen123', 'kitchen', 1, '2026-10-02 22:54:09'),
-(6, 'Ahmed Khan', 'admed_khan', 'ahmed123@gmail.com', 'admed123', 'waiter', 1, '2026-10-02 23:19:40');
 
 --
 -- Indexes for dumped tables
@@ -634,7 +625,7 @@ ALTER TABLE `units_of_measure`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- Constraints for dumped tables
@@ -719,6 +710,33 @@ ALTER TABLE `reservations`
 --
 ALTER TABLE `salaries`
   ADD CONSTRAINT `salaries_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`);
+
+--
+-- Failed sign-in attempts and invoice discounts, refunds and write-offs
+--
+CREATE TABLE login_attempts (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  login_name varchar(150) NOT NULL,
+  ip_address varchar(45) NOT NULL,
+  attempted_at datetime NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_login_attempts_ip_time (ip_address, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE invoice_adjustments (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  bill_id int(11) NOT NULL,
+  type enum('discount','refund','correction','void') NOT NULL,
+  amount decimal(10,2) NOT NULL,
+  reason varchar(255) NOT NULL,
+  created_by int(11) DEFAULT NULL,
+  created_at timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (id),
+  KEY idx_invoice_adjustments_bill (bill_id),
+  KEY idx_invoice_adjustments_user (created_by),
+  CONSTRAINT fk_invoice_adjustments_bill FOREIGN KEY (bill_id) REFERENCES bills (id) ON DELETE CASCADE,
+  CONSTRAINT fk_invoice_adjustments_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

@@ -174,28 +174,28 @@ Configure the MySQL connection according to your local XAMPP environment.
 
 
 ### 6. Open the application
-**WAIT, Before Opening the Project, Add Admin User Manually in Database then logged in to Application**
-
-Insert Admin Users in users table using following query:
-```sql
-INSERT INTO `users` (`name`, `username`, `email`, `password`, `role`, `is_active`) 
-VALUES ('Admin', 'admin', 'admin@gmail.com', 'admin123', 'admin', 1);
+**Before opening the project, create your admin account.** In a terminal inside the project folder, run:
 ```
-Now, Your Admin User is Created and Ready to Login.
+C:\xampp\php\php.exe database\create-admin.php
+```
+It asks for a name, username, email and password (at least 8 characters). The password is stored as a secure hash.
+
+**Upgrading an existing installation?** Take a database backup, then run this once:
+```
+C:\xampp\php\php.exe database\upgrade.php
+```
 
 Visit:
 ```
 http://localhost/restaurant_management_system/
 ```
 
-Login with:
-- **Username or Email:** `admin` or `admin@gmail.com`
-- **Password:** `admin123`
+Login with the username (or email) and password you just created.
 
 ## Limitations
 
 - Currently tested and developed using **XAMPP** as the local server environment.
-- **Admin accounts are currently created manually through the database** rather than through the application.
+- **The first admin account is created with a command-line script**; further staff accounts are created in the application.
 - The current system is designed around **one administrator per restaurant**, with an administrator having access to that restaurant's complete data.
 - Menu item images are currently **stored locally on the application server**.
 
@@ -203,7 +203,6 @@ Login with:
 
 - Add **Admin registration through the website** and assign each administrator a unique **Restaurant/Panel ID**, allowing administrators to access only their own restaurant's data.
 - Move image storage from the local server to **cloud storage such as Cloudinary**.
-- Replace plaintext password storage with **secure password hashing**.
 - Implement more advanced **role and permission management**, allowing access to be controlled at the module level.
 
 

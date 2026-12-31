@@ -57,6 +57,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please enter a valid email address.";
     } elseif (!preg_match('/^[a-z0-9_.-]{3,30}$/', $username)) {
         $error = "Username must be 3–30 characters and contain only lowercase letters, numbers, underscores, dots, or hyphens.";
+    } elseif ($password !== "" && strlen($password) < MIN_PASSWORD_LENGTH) {
+        $error = "Password must be at least " . MIN_PASSWORD_LENGTH . " characters.";
     } elseif (!in_array($role, $valid_roles, true)) {
         $error = "Invalid system role selected.";
     } else {
@@ -82,6 +84,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             try {
                 // Update password only if a new password was entered
                 if ($password !== "") {
+                    $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
                     $sql = "UPDATE users
                             SET name = ?,
@@ -100,7 +103,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $name,
                         $username,
                         $email,
-                        $password,
+                        $password_hash,
                         $role,
                         $is_active,
                         $id
@@ -319,6 +322,7 @@ require_once "../includes/header.php";
                                 </span>
                                 <input type="password" 
                                        name="password" 
+                                       minlength="<?php echo MIN_PASSWORD_LENGTH; ?>"
                                        class="form-control" 
                                        placeholder="Leave blank to retain current">
                             </div>

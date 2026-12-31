@@ -36,6 +36,16 @@ if (!$material) {
     exit;
 }
 
+// Quantities in stock, history and recipes are stored in the current unit, so it cannot be swapped once used
+$used_stmt = mysqli_prepare($conn, "SELECT
+        EXISTS(SELECT 1 FROM inventory_transactions WHERE raw_material_id = ?)
+        OR EXISTS(SELECT 1 FROM purchase_items WHERE raw_material_id = ?)
+        OR EXISTS(SELECT 1 FROM recipe_items WHERE raw_material_id = ?) AS in_use");
+mysqli_stmt_bind_param($used_stmt, "iii", $id, $id, $id);
+mysqli_stmt_execute($used_stmt);
+$in_use = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($used_stmt))["in_use"] === 1;
+$unit_locked = $in_use || (float) $material["current_stock"] != 0;
+
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -52,6 +62,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Material name is required.";
     } elseif ($unit_id <= 0) {
         $error = "Please select a valid unit of measure.";
+    } elseif ($unit_locked && $unit_id !== (int) $material["unit_id"]) {
+        $error = "The unit cannot be changed because this material already has stock, history or recipes in " . $material["unit"] . ". Create a new material with the correct unit instead.";
     } else {
         // Fetch new unit of measure
         $uom_stmt = mysqli_prepare($conn, "SELECT id, name, symbol, allow_decimal, status FROM units_of_measure WHERE id = ?");
@@ -191,6 +203,7 @@ require_once "../includes/header.php";
                         <select name="unit_id" id="materialUnit" class="form-select pos-form-control py-2" required>
                             <?php foreach ($available_uoms as $u) { 
                                 $is_selected = ((int)$material["unit_id"] === (int)$u["id"]);
+                                if ($unit_locked && !$is_selected) continue;
                                 $is_inactive = ($u["status"] === "inactive");
                                 $dec_label = (int)$u["allow_decimal"] === 1 ? 'fractional' : 'whole';
                             ?>
@@ -199,7 +212,7 @@ require_once "../includes/header.php";
                                 </option>
                             <?php } ?>
                         </select>
-                        <div class="form-text text-muted small">Unit of Measure loaded from database. Applies to recipe portions and stock tracking.</div>
+                        <div class="form-text text-muted small"><?php echo $unit_locked ? "Locked: this material already has stock, history or recipes in this unit." : "Unit of Measure loaded from database. Applies to recipe portions and stock tracking."; ?></div>
                     </div>
 
                     <div class="row g-3 mb-4">

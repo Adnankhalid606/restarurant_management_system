@@ -4,6 +4,7 @@ require_once __DIR__ . "/../includes/helpers.php";
 start_secure_session();
 
 require_once "../config/database.php";
+require_once "../includes/login-throttle.php";
 
 $error = "";
 if (isset($_GET["error"])) {
@@ -30,6 +31,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($login_input === "" || $password === "") {
         $error = "Please provide both username/email and password.";
+    } elseif (login_is_blocked($conn, $login_name = mb_substr(mb_strtolower($login_input), 0, 150), $client_ip = $_SERVER["REMOTE_ADDR"] ?? "")) {
+        $error = "Too many failed sign-in attempts. Please wait " . LOGIN_LOCK_MINUTES . " minutes and try again.";
     } else {
         $sql = "SELECT id, name, username, email, password, role, is_active
                 FROM users
@@ -43,20 +46,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $result = mysqli_stmt_get_result($stmt);
         $user = mysqli_fetch_assoc($result);
 
-        if (!$user) {
+        // Unknown accounts are checked against a dummy hash so both cases take the same time
+        $password_hash = $user["password"] ?? '$2y$10$usesomesillystringforeuKDzjBd8nPbJxYQ7J0WmGz5GDMgV5Yle';
+        $password_ok = password_verify($password, $password_hash);
 
+        if (!$user || !$password_ok) {
+
+            login_record_failure($conn, $login_name, $client_ip);
             $error = "Invalid username/email or password.";
 
         } elseif (!$user["is_active"]) {
 
             $error = "Your account is inactive.";
 
-        } elseif ($password !== $user["password"]) {
-
-            $error = "Invalid username/email or password.";
-
         } else {
 
+            login_clear_failures($conn, $login_name, $client_ip);
             session_regenerate_id(true);
             $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
 

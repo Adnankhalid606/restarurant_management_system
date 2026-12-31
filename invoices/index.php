@@ -13,7 +13,11 @@ if (!in_array($status_filter, ["all", "pending", "partial", "paid"], true)) {
     $status_filter = "all";
 }
 
-// 1. Summary KPI totals across all invoices
+$waiter_filter = $_SESSION["role"] === "waiter"
+    ? "bills.order_id IN (SELECT id FROM orders WHERE waiter_id = " . (int) $_SESSION["user_id"] . ")"
+    : "";
+
+// 1. Summary KPI totals across all visible invoices
 $kpi_sql = "SELECT
                 COUNT(*) AS total_count,
                 COALESCE(SUM(bills.total_amount), 0) AS total_billed,
@@ -25,7 +29,7 @@ $kpi_sql = "SELECT
                 SELECT bill_id, COUNT(*) AS payment_count, COALESCE(SUM(amount), 0) AS total_paid
                 FROM invoice_payments
                 GROUP BY bill_id
-            ) ip ON bills.id = ip.bill_id";
+            ) ip ON bills.id = ip.bill_id" . ($waiter_filter !== "" ? " WHERE " . $waiter_filter : "");
 $kpi_row = mysqli_fetch_assoc(mysqli_query($conn, $kpi_sql));
 $total_invoices_count = (int) ($kpi_row['total_count'] ?? 0);
 $paid_invoices_count = (int) ($kpi_row['paid_count'] ?? 0);
@@ -39,6 +43,11 @@ $total_unpaid_balance = max(0.0, round($total_billed_amount - $total_collected_a
 $where_clauses = [];
 $bind_params = [];
 $bind_types = "";
+
+// Waiters see only the invoices of their own orders
+if ($waiter_filter !== "") {
+    $where_clauses[] = $waiter_filter;
+}
 
 if ($q !== "") {
     $where_clauses[] = "(COALESCE(bills.invoice_number, CONCAT('INV-', LPAD(bills.id, 5, '0'))) LIKE ? OR CAST(bills.order_id AS CHAR) LIKE ? OR DATE_FORMAT(bills.created_at, '%b %d, %Y') LIKE ?)";
@@ -299,7 +308,12 @@ require_once "../includes/header.php";
 
                         $inv_num = !empty($inv["invoice_number"]) ? $inv["invoice_number"] : 'INV-' . str_pad($inv["id"], 5, '0', STR_PAD_LEFT);
 
-                        if ($is_fully_paid) {
+                        if ($is_fully_paid && $total_amt <= 0) {
+                            $filter_status = "paid";
+                            $badge_class = "badge-status-general";
+                            $status_label = "Refunded / Void";
+                            $status_icon = "bi-slash-circle";
+                        } elseif ($is_fully_paid) {
                             $filter_status = "paid";
                             $badge_class = "badge-status-ready text-success";
                             $status_label = "Paid in Full";
@@ -375,14 +389,14 @@ require_once "../includes/header.php";
                                                 'total_amount' => $total_amt,
                                                 'total_paid' => $paid_amt,
                                                 'balance' => $balance,
-                                                'payment_count' => (int)$inv['payment_count']
+                                                'payment_count' => $paid_amt > 0 ? (int)$inv['payment_count'] : 0
                                             ]), ENT_QUOTES, 'UTF-8'); ?>)"
                                         >
                                             <i class="bi bi-cash-stack"></i>
                                             <span>Pay</span>
                                         </button>
                                     <?php } ?>
-                                    <?php if ($paid_amt == 0 && (int)$inv["payment_count"] == 0) { ?>
+                                    <?php if ($_SESSION["role"] === "admin" && !$is_fully_paid && (int)$inv["payment_count"] == 0) { ?>
                                         <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Cancel and delete uncollected Invoice <?php echo htmlspecialchars(addslashes($inv_num)); ?>?');">
                                             <?php echo csrf_field(); ?>
                                             <input type="hidden" name="id" value="<?php echo $inv['id']; ?>">

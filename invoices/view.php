@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/order-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -26,6 +27,7 @@ $sql = "SELECT
             bills.payment_status,
             bills.paid_at,
             bills.created_at,
+            orders.waiter_id,
             orders.order_type,
             orders.status AS order_status,
             orders.created_at AS order_created_at,
@@ -55,6 +57,12 @@ $invoice = mysqli_fetch_assoc($result);
 
 if (!$invoice) {
     $_SESSION["error"] = "Invoice not found or invalid identifier.";
+    header("Location: index.php");
+    exit;
+}
+
+if ($_SESSION["role"] === "waiter" && (int) $invoice["waiter_id"] !== (int) $_SESSION["user_id"]) {
+    $_SESSION["error"] = "Access denied: this invoice belongs to another waiter's order.";
     header("Location: index.php");
     exit;
 }
@@ -124,9 +132,20 @@ $total_paid = round($total_paid, 2);
 $grand_total = round((float) $invoice["total_amount"], 2);
 $balance_due = round(max(0, $grand_total - $total_paid), 2);
 
-$payment_count = count($payments);
+// Discount and tax are locked only while money is held; after a full correction they can be set again
+$payment_count = $total_paid > 0 ? count($payments) : 0;
 $is_fully_paid = ($invoice["payment_status"] === "paid" || $balance_due <= 0);
 $is_partial = (!$is_fully_paid && $total_paid > 0);
+
+// Discounts, refunds, corrections and write-offs with their reasons
+$adj_stmt = mysqli_prepare($conn, "SELECT a.type, a.amount, a.reason, a.created_at, users.name AS user_name
+    FROM invoice_adjustments a LEFT JOIN users ON users.id = a.created_by
+    WHERE a.bill_id = ? ORDER BY a.id ASC");
+mysqli_stmt_bind_param($adj_stmt, "i", $id);
+mysqli_stmt_execute($adj_stmt);
+$adjustments = mysqli_fetch_all(mysqli_stmt_get_result($adj_stmt), MYSQLI_ASSOC);
+$adjustment_labels = ["discount" => "Discount", "refund" => "Refund", "correction" => "Payment correction", "void" => "Written off"];
+$is_closed_at_zero = $is_fully_paid && $grand_total <= 0 && !empty($adjustments);
 
 // Fetch active payment methods for payment modal
 $methods_res = mysqli_query($conn, "SELECT id, name, classification FROM payment_methods WHERE status = 'active' ORDER BY name ASC");
@@ -146,7 +165,11 @@ require_once "../includes/header.php";
     <div>
         <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
             <h2 class="page-header-title">Invoice <?php echo htmlspecialchars($display_invoice_number, ENT_QUOTES, 'UTF-8'); ?></h2>
-            <?php if ($is_fully_paid) { ?>
+            <?php if ($is_closed_at_zero) { ?>
+                <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
+                    <i class="bi bi-slash-circle me-1"></i>Refunded / Void
+                </span>
+            <?php } elseif ($is_fully_paid) { ?>
                 <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
                     <i class="bi bi-check-circle-fill me-1"></i>Paid in Full
                 </span>
@@ -164,7 +187,7 @@ require_once "../includes/header.php";
             Order #<?php echo $invoice["order_id"]; ?> &bull; Created on <?php echo formatDateTime($invoice["created_at"]); ?>
         </p>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         <a href="index.php" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
             <i class="bi bi-arrow-left"></i>
             <span>Back to Invoices</span>
@@ -177,6 +200,12 @@ require_once "../includes/header.php";
             <i class="bi bi-printer"></i>
             <span>Thermal Print</span>
         </button>
+        <?php if ($_SESSION["role"] === "admin" && ($total_paid > 0 || !$is_fully_paid)) { ?>
+            <button type="button" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#refundModal">
+                <i class="bi bi-arrow-counterclockwise"></i>
+                <span>Refund / Void</span>
+            </button>
+        <?php } ?>
         <?php if (!$is_fully_paid) { ?>
             <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3" data-bs-toggle="modal" data-bs-target="#payModal">
                 <i class="bi bi-cash-stack"></i>
@@ -248,7 +277,12 @@ require_once "../includes/header.php";
                         <?php } ?>
                     </div>
                     <div>
-                        <?php if ($is_fully_paid) { ?>
+                        <?php if ($is_closed_at_zero) { ?>
+                            <div class="unpaid-stamp">
+                                <i class="bi bi-slash-circle"></i>
+                                <span>REFUNDED / VOID</span>
+                            </div>
+                        <?php } elseif ($is_fully_paid) { ?>
                             <div class="paid-stamp">
                                 <i class="bi bi-check-circle-fill"></i>
                                 <span>PAID IN FULL</span>
@@ -440,7 +474,7 @@ require_once "../includes/header.php";
                                         <td class="small text-muted">
                                             <?php echo htmlspecialchars($pmt["received_by"] ?? "System", ENT_QUOTES, 'UTF-8'); ?>
                                         </td>
-                                        <td class="text-end fw-bold text-success font-monospace">
+                                        <td class="text-end fw-bold <?php echo $pmt["amount"] < 0 ? "text-danger" : "text-success"; ?> font-monospace">
                                             Rs. <?php echo number_format($pmt["amount"], 2); ?>
                                         </td>
                                     </tr>
@@ -456,6 +490,30 @@ require_once "../includes/header.php";
                     </div>
                 <?php } ?>
             </div>
+
+            <?php if (!empty($adjustments)) { ?>
+                <div class="mt-4 pt-3 border-top d-print-none">
+                    <h5 class="fw-bold text-dark mb-3">Discount, Refund &amp; Void History</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle table-bordered mb-0">
+                            <thead class="table-light">
+                                <tr><th>Date &amp; Time</th><th>Action</th><th>Reason</th><th>By</th><th class="text-end">Amount</th></tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($adjustments as $adj) { ?>
+                                    <tr>
+                                        <td class="small"><?php echo formatDateTime($adj["created_at"]); ?></td>
+                                        <td><?php echo htmlspecialchars($adjustment_labels[$adj["type"]] ?? $adj["type"], ENT_QUOTES, 'UTF-8'); ?></td>
+                                        <td class="small text-break"><?php echo htmlspecialchars($adj["reason"], ENT_QUOTES, 'UTF-8'); ?></td>
+                                        <td class="small"><?php echo htmlspecialchars($adj["user_name"] ?? "-", ENT_QUOTES, 'UTF-8'); ?></td>
+                                        <td class="text-end font-monospace">Rs. <?php echo number_format((float) $adj["amount"], 2); ?></td>
+                                    </tr>
+                                <?php } ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            <?php } ?>
 
             <!-- Receipt Footer Note -->
             <div class="text-center pt-4 border-top mt-4 text-muted small">
@@ -890,6 +948,78 @@ require_once "../includes/header.php";
     </div>
 </div>
 
+<!-- Modal: Refund / Void (admin) -->
+<?php if ($_SESSION["role"] === "admin" && ($total_paid > 0 || !$is_fully_paid)) { ?>
+<div class="modal fade d-print-none" id="refundModal" tabindex="-1" aria-labelledby="refundModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="refund.php" class="modal-content">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="id" value="<?php echo (int) $invoice["id"]; ?>">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="refundModalLabel">Refund / Void - <?php echo htmlspecialchars($display_invoice_number, ENT_QUOTES, 'UTF-8'); ?></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="small text-muted">
+                    Received: Rs. <?php echo number_format($total_paid, 2); ?> &bull; Balance due: Rs. <?php echo number_format($balance_due, 2); ?>
+                </p>
+                <div class="mb-3">
+                    <label for="refund_type" class="form-label fw-semibold small mb-1">What happened? <span class="text-danger">*</span></label>
+                    <select id="refund_type" name="type" class="form-select" required>
+                        <?php if ($total_paid > 0) { ?>
+                            <option value="refund">Money returned to customer (invoice total drops)</option>
+                            <option value="correction">Payment entered by mistake (amount is due again)</option>
+                        <?php } ?>
+                        <?php if (!$is_fully_paid) { ?>
+                            <option value="void">Unpaid balance will not be collected (write off)</option>
+                        <?php } ?>
+                    </select>
+                </div>
+                <?php if ($total_paid > 0) { ?>
+                    <div class="row g-3 mb-3" id="refund_money_fields">
+                        <div class="col-6">
+                            <label for="refund_amount" class="form-label fw-semibold small mb-1">Amount (Rs.) <span class="text-danger">*</span></label>
+                            <input type="number" id="refund_amount" name="amount" class="form-control font-monospace" step="0.01" min="0.01"
+                                   max="<?php echo number_format($total_paid, 2, '.', ''); ?>" value="<?php echo number_format($total_paid, 2, '.', ''); ?>" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="refund_method" class="form-label fw-semibold small mb-1">Payment Method <span class="text-danger">*</span></label>
+                            <select id="refund_method" name="payment_method_id" class="form-select" required>
+                                <option value="">-- Choose --</option>
+                                <?php foreach ($active_methods as $m) { ?>
+                                    <option value="<?php echo (int) $m['id']; ?>"><?php echo htmlspecialchars($m['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+                                <?php } ?>
+                            </select>
+                        </div>
+                    </div>
+                <?php } ?>
+                <label for="refund_reason" class="form-label fw-semibold small mb-1">Reason <span class="text-danger">*</span></label>
+                <input type="text" id="refund_reason" name="reason" class="form-control" minlength="3" maxlength="255" required>
+                <div class="form-text small">Your name, the time and this reason are kept with the invoice.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger btn-sm px-3">Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+    const type = document.getElementById('refund_type');
+    const money = document.getElementById('refund_money_fields');
+    if (!money) return;
+    const update = function () {
+        const isVoid = type.value === 'void';
+        money.classList.toggle('d-none', isVoid);
+        money.querySelectorAll('input, select').forEach(function (field) { field.disabled = isVoid; });
+    };
+    type.addEventListener('change', update);
+    update();
+})();
+</script>
+<?php } ?>
+
 <!-- Modal: Collect Payment & Adjustments -->
 <?php if (!$is_fully_paid) { ?>
 <div class="modal fade d-print-none" id="payModal" tabindex="-1" aria-labelledby="payModalLabel" aria-hidden="true">
@@ -971,7 +1101,7 @@ require_once "../includes/header.php";
                                         <?php echo $payment_count > 0 ? 'disabled' : ''; ?>
                                     >
                                 </div>
-                                <div class="form-text small text-muted">Cannot exceed subtotal.</div>
+                                <div class="form-text small text-muted"><?php echo ($_SESSION["role"] ?? "") === "admin" ? "Cannot exceed subtotal." : "Waiters: up to " . WAITER_MAX_DISCOUNT_PERCENT . "% of the subtotal."; ?></div>
                             </div>
 
                             <div class="col-12 col-md-4">
@@ -1003,6 +1133,13 @@ require_once "../includes/header.php";
                                     >
                                 </div>
                                 <div class="form-text small text-muted" id="v_tax_help_text">Tax: Rs. <?php echo number_format($invoice["tax"], 2); ?></div>
+                            </div>
+
+                            <div class="col-12">
+                                <label for="v_discount_reason" class="form-label fw-semibold small mb-1">
+                                    Discount Reason <span class="text-muted fw-normal">(Required when a discount is given)</span>
+                                </label>
+                                <input type="text" id="v_discount_reason" name="discount_reason" class="form-control form-control-sm" maxlength="255" <?php echo $payment_count > 0 ? "disabled" : ""; ?>>
                             </div>
                         </div>
 

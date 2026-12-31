@@ -55,7 +55,7 @@ if ($role === "admin") {
         $kpi_tables_total = (int) ($row['total'] ?? 0);
         $kpi_tables_available = (int) ($row['avail'] ?? 0);
     }
-    if ($r = mysqli_query($conn, "SELECT COUNT(*) AS c FROM bills WHERE payment_status IN ('unpaid', 'partial')")) {
+    if ($r = mysqli_query($conn, "SELECT COUNT(*) AS c FROM bills JOIN orders ON orders.id = bills.order_id WHERE bills.payment_status = 'unpaid' AND orders.waiter_id = " . $user_id)) {
         $kpi_unpaid_invoices = (int) (mysqli_fetch_assoc($r)['c'] ?? 0);
     }
 } elseif ($role === "kitchen") {

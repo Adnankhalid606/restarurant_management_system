@@ -40,9 +40,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please select a valid customer.";
     } elseif ($table_id <= 0) {
         $error = "Please select a valid table.";
-    } elseif ($reservation_date === "" || strtotime($reservation_date) < strtotime(date('Y-m-d'))) {
+    } elseif (!is_valid_date($reservation_date)) {
+        $error = "Please enter a valid reservation date.";
+    } elseif (strtotime($reservation_date) < strtotime(date('Y-m-d'))) {
         $error = "Reservation date cannot be in the past.";
-    } elseif ($reservation_time === "" || $reservation_end_time === "") {
+    } elseif (!is_valid_time($reservation_time) || !is_valid_time($reservation_end_time)) {
         $error = "Please provide valid start and end times.";
     } elseif ($reservation_end_time <= $reservation_time) {
         $error = "End time must be after start time.";

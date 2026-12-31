@@ -79,7 +79,7 @@ try {
     mysqli_commit($conn);
 
     $inv_num = !empty($bill["invoice_number"]) ? $bill["invoice_number"] : "#" . $id;
-    $_SESSION["flash_success"] = "Unpaid Invoice " . htmlspecialchars($inv_num) . " was successfully cancelled and deleted.";
+    $_SESSION["flash_success"] = "Unpaid Invoice " . htmlspecialchars($inv_num) . " was deleted. You can create it again from the order page.";
     header("Location: index.php");
     exit;
 

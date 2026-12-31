@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/order-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -52,6 +53,12 @@ if (!is_numeric($amount_raw) || (float)$amount_raw <= 0) {
 
 $payment_amount = round((float) $amount_raw, 2);
 
+if ($payment_amount < 0.01) {
+    $_SESSION["error"] = "Payment amount must be at least Rs. 0.01.";
+    header("Location: " . $redirect_target);
+    exit;
+}
+
 // Start database transaction with pessimistic row locking
 mysqli_begin_transaction($conn);
 
@@ -70,24 +77,35 @@ try {
         throw new Exception("Invoice record not found.");
     }
 
+    // Waiters handle only the invoices of their own orders
+    if ($_SESSION["role"] === "waiter") {
+        $owner_stmt = mysqli_prepare($conn, "SELECT waiter_id FROM orders WHERE id = ?");
+        mysqli_stmt_bind_param($owner_stmt, "i", $bill["order_id"]);
+        mysqli_stmt_execute($owner_stmt);
+        $owner = mysqli_fetch_assoc(mysqli_stmt_get_result($owner_stmt));
+        if ((int) ($owner["waiter_id"] ?? 0) !== $acting_user_id) {
+            $redirect_target = "index.php";
+            throw new Exception("Access denied: this invoice belongs to another waiter's order.");
+        }
+    }
+
     if ($bill["payment_status"] === "paid") {
         throw new Exception("This invoice is already fully paid and settled.");
     }
 
     // 2. Lock and check existing payments
-    $calc_stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS payment_count, COALESCE(SUM(amount), 0) AS total_paid FROM invoice_payments WHERE bill_id = ? FOR UPDATE");
+    $calc_stmt = mysqli_prepare($conn, "SELECT COALESCE(SUM(amount), 0) AS total_paid FROM invoice_payments WHERE bill_id = ? FOR UPDATE");
     mysqli_stmt_bind_param($calc_stmt, "i", $id);
     mysqli_stmt_execute($calc_stmt);
     $pay_stats = mysqli_fetch_assoc(mysqli_stmt_get_result($calc_stmt));
 
-    $payment_count = (int) $pay_stats["payment_count"];
     $current_paid = round((float) $pay_stats["total_paid"], 2);
     $subtotal = round((float) $bill["subtotal"], 2);
 
     $final_invoice_total = round((float) $bill["total_amount"], 2);
 
-    // 3. First Payment Collection: Apply Discount and Tax/Surcharge adjustments
-    if ($payment_count === 0) {
+    // 3. No money held yet (first payment, or everything was refunded): apply discount and tax
+    if ($current_paid <= 0) {
         $discount_raw = trim($_POST["discount"] ?? "0");
         $tax_type = trim($_POST["tax_type"] ?? "percentage");
         $tax_input_raw = trim($_POST["tax_input"] ?? "0");
@@ -99,6 +117,17 @@ try {
 
         if ($discount > $subtotal) {
             throw new Exception("Discount (Rs. " . number_format($discount, 2) . ") cannot exceed the order subtotal amount of Rs. " . number_format($subtotal, 2) . ".");
+        }
+
+        $discount_reason = mb_substr(trim((string) ($_POST["discount_reason"] ?? "")), 0, 255);
+        if ($discount > 0) {
+            $waiter_limit = round($subtotal * WAITER_MAX_DISCOUNT_PERCENT / 100, 2);
+            if ($_SESSION["role"] !== "admin" && $discount > $waiter_limit) {
+                throw new Exception("Waiters can give at most " . WAITER_MAX_DISCOUNT_PERCENT . "% discount (Rs. " . number_format($waiter_limit, 2) . " on this invoice). Please ask an admin to collect this payment.");
+            }
+            if ($discount_reason === "") {
+                throw new Exception("Please enter a reason for the discount.");
+            }
         }
 
         if (!in_array($tax_type, ["manual", "percentage"], true)) {
@@ -148,6 +177,9 @@ try {
         mysqli_stmt_bind_param($upd_bill, "dsdddi", $discount, $tax_type, $tax_input, $tax, $final_invoice_total, $id);
         if (!mysqli_stmt_execute($upd_bill)) {
             throw new Exception("Failed to update invoice adjustments: " . mysqli_error($conn));
+        }
+        if ($discount > 0) {
+            log_bill_adjustment($conn, $id, "discount", $discount, $discount_reason);
         }
     }
 
