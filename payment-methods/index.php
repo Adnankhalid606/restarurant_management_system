@@ -45,6 +45,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ");
                 mysqli_stmt_bind_param($insert_stmt, "ss", $name, $classification);
                 if (mysqli_stmt_execute($insert_stmt)) {
+                    log_activity($conn, "created", "payment method", (int) mysqli_insert_id($conn), $name);
                     $success = "Payment method '" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' added successfully.";
                 } else {
                     $error = "Failed to add payment method: " . mysqli_error($conn);
@@ -81,6 +82,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ");
                 mysqli_stmt_bind_param($update_stmt, "sssi", $name, $classification, $status, $id);
                 if (mysqli_stmt_execute($update_stmt)) {
+                    log_activity($conn, "edited", "payment method", $id, "$name, $status, $classification");
                     $success = "Payment method '" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' updated successfully.";
                 } else {
                     $error = "Failed to update payment method: " . mysqli_error($conn);
@@ -100,6 +102,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ");
             mysqli_stmt_bind_param($stmt, "i", $id);
             if (mysqli_stmt_execute($stmt)) {
+                $stmt = mysqli_prepare($conn, "SELECT name, status FROM payment_methods WHERE id = ?");
+                mysqli_stmt_bind_param($stmt, "i", $id);
+                mysqli_stmt_execute($stmt);
+                if ($toggled = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))) {
+                    log_activity($conn, "marked " . $toggled["status"], "payment method", $id, $toggled["name"]);
+                }
                 $success = "Payment method status toggled successfully.";
             } else {
                 $error = "Failed to update status.";

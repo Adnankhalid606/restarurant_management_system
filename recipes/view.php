@@ -90,6 +90,8 @@ $active_menu = "recipes";
 require_once "../includes/header.php";
 ?>
 
+<?php require "../includes/flash-messages.php"; ?>
+
 <!-- Page Header Bar -->
 <div class="page-header-bar">
     <div>
@@ -114,7 +116,11 @@ require_once "../includes/header.php";
             <span>Print BOM</span>
         </button>
         <?php if (($_SESSION['role'] ?? '') === 'admin') { ?>
-            <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete this recipe for <?php echo htmlspecialchars(addslashes($recipe['menu_item_name'])); ?>? Automatic inventory deduction will be stopped for this dish.');">
+            <a href="edit.php?id=<?php echo $recipe["id"]; ?>" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" title="Edit Recipe">
+                <i class="bi bi-pencil"></i>
+                <span>Edit</span>
+            </a>
+            <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete this recipe for <?php echo htmlspecialchars(addslashes($recipe['menu_item_name'])); ?>? The dish will be marked as not available until it has a recipe again.');">
                 <?php echo csrf_field(); ?>
                 <input type="hidden" name="id" value="<?php echo $recipe["id"]; ?>">
                 <button type="submit" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1">

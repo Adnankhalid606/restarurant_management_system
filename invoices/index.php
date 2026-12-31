@@ -104,7 +104,8 @@ $data_sql = "SELECT
                 bills.paid_at,
                 bills.created_at,
                 COALESCE(ip.payment_count, 0) AS payment_count,
-                COALESCE(ip.total_paid, 0) AS total_paid
+                COALESCE(ip.total_paid, 0) AS total_paid,
+                EXISTS (SELECT 1 FROM invoice_adjustments WHERE bill_id = bills.id AND type IN ('refund', 'void')) AS amount_is_final
             FROM bills
             LEFT JOIN (
                 SELECT bill_id, COUNT(*) AS payment_count, COALESCE(SUM(amount), 0) AS total_paid
@@ -389,7 +390,7 @@ require_once "../includes/header.php";
                                                 'total_amount' => $total_amt,
                                                 'total_paid' => $paid_amt,
                                                 'balance' => $balance,
-                                                'payment_count' => $paid_amt > 0 ? (int)$inv['payment_count'] : 0
+                                                'payment_count' => $paid_amt > 0 || $inv['amount_is_final'] ? (int)$inv['payment_count'] : 0
                                             ]), ENT_QUOTES, 'UTF-8'); ?>)"
                                         >
                                             <i class="bi bi-cash-stack"></i>

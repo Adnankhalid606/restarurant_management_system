@@ -2,6 +2,7 @@
 
 require_once "./includes/auth.php";
 require_once "./config/database.php";
+require_once "./includes/report-service.php";
 
 $role = $_SESSION["role"] ?? "";
 $user_id = (int) ($_SESSION["user_id"] ?? 0);
@@ -25,11 +26,7 @@ $kpi_kds_preparing = 0;
 $kpi_kds_ready = 0;
 
 if ($role === "admin") {
-    if ($r = mysqli_query($conn, "SELECT COALESCE(SUM(COALESCE(bills.subtotal - bills.discount, orders.total_amount)), 0) AS s
-        FROM orders LEFT JOIN bills ON bills.order_id = orders.id
-        WHERE orders.status = 'completed' AND orders.completed_at >= CURDATE()")) {
-        $kpi_today_sales = (float) (mysqli_fetch_assoc($r)['s'] ?? 0);
-    }
+    $kpi_today_sales = get_sales_summary($conn, date("Y-m-d"), date("Y-m-d"))["net_sales"];
     if ($r = mysqli_query($conn, "SELECT COUNT(*) AS c FROM orders WHERE status IN ('pending', 'preparing', 'ready')")) {
         $kpi_open_orders = (int) (mysqli_fetch_assoc($r)['c'] ?? 0);
     }

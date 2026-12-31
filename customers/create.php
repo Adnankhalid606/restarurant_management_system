@@ -38,6 +38,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
 
             mysqli_stmt_execute($stmt);
+            log_activity($conn, "created", "customer", (int) mysqli_insert_id($conn), $name);
 
             finish_form("index.php");
         } catch (mysqli_sql_exception $e) {

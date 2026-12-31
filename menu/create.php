@@ -84,8 +84,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $image_filename
         );
 
+        mysqli_begin_transaction($conn);
         mysqli_stmt_execute($stmt);
+        log_activity($conn, "created", "menu item", (int) mysqli_insert_id($conn), "$name, Rs. " . number_format($price, 2));
+        mysqli_commit($conn);
 
+        if ($is_available) {
+            $_SESSION["flash_warning"] = "$name can be ordered but has no recipe, so no stock will be deducted for it. Please add a recipe.";
+        }
         finish_form("index.php");
     }
 }

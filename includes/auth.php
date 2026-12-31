@@ -64,13 +64,16 @@ if (isset($_SESSION["last_activity"]) && ($now - (int)$_SESSION["last_activity"]
 }
 
 // Update activity timestamp for active session
-$_SESSION["last_activity"] = $now;
+// (the kitchen screen's own refresh keeps only the kitchen signed in, not a forgotten admin or waiter)
+if (!isset($_SERVER["HTTP_X_AUTO_REFRESH"]) || ($_SESSION["role"] ?? "") === "kitchen") {
+    $_SESSION["last_activity"] = $now;
+}
 
 // 3. Check active status and refresh the role on every request, so changes apply immediately
 require_once __DIR__ . "/../config/database.php";
 
 $user_id = (int) $_SESSION["user_id"];
-$auth_stmt = mysqli_prepare($conn, "SELECT is_active, role FROM users WHERE id = ? LIMIT 1");
+$auth_stmt = mysqli_prepare($conn, "SELECT is_active, role, password FROM users WHERE id = ? LIMIT 1");
 
 if ($auth_stmt) {
     mysqli_stmt_bind_param($auth_stmt, "i", $user_id);
@@ -78,7 +81,8 @@ if ($auth_stmt) {
     $auth_res = mysqli_stmt_get_result($auth_stmt);
     $auth_user = mysqli_fetch_assoc($auth_res);
 
-    if (!$auth_user || (int) $auth_user["is_active"] !== 1) {
+    $password_changed = $auth_user && ($_SESSION["password_mark"] ?? "") !== password_mark($auth_user["password"]);
+    if (!$auth_user || (int) $auth_user["is_active"] !== 1 || $password_changed) {
         $_SESSION = [];
 
         if (ini_get("session.use_cookies")) {
@@ -101,12 +105,12 @@ if ($auth_stmt) {
             header('Content-Type: application/json; charset=UTF-8');
             echo json_encode([
                 'success' => false,
-                'message' => 'Your staff account has been deactivated. Please contact an administrator.'
+                'message' => $password_changed ? 'Your password was changed. Please sign in again.' : 'Your staff account has been deactivated. Please contact an administrator.'
             ]);
             exit;
         }
 
-        header("Location: " . get_login_url(["error" => "deactivated"]));
+        header("Location: " . get_login_url(["error" => $password_changed ? "password" : "deactivated"]));
         exit;
     }
 

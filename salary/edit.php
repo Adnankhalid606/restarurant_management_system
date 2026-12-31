@@ -147,6 +147,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($error === "" && !is_valid_date($posted_salary_date)) {
         $error = "Please enter a valid disbursement date.";
     }
+    // A monthly salary may be dated up to the end of the current month
+    if ($error === "" && $posted_salary_date > date("Y-m-t")) {
+        $error = "The salary date cannot be after the end of this month.";
+    }
 
     if ($error === "") {
         mysqli_begin_transaction($conn);
@@ -339,6 +343,7 @@ require_once "../includes/header.php";
                             </label>
                             <input type="date" 
                                    name="salary_date" 
+                                   max="<?php echo date('Y-m-t'); ?>"
                                    value="<?php echo htmlspecialchars($posted_salary_date, ENT_QUOTES, 'UTF-8'); ?>" 
                                    class="form-control" 
                                    required <?php echo $is_already_paid ? "disabled" : ""; ?>>

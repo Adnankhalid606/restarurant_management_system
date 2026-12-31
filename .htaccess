@@ -6,7 +6,13 @@ Options -Indexes
 # Hidden files and folders (.git, .claude, ...) and private project files
 RedirectMatch 404 "(?i)/\.(?!well-known/)"
 RedirectMatch 404 "(?i)/(config|database|includes)(/|$)"
+<IfModule php_module>
+    php_flag display_errors off
+    php_flag log_errors on
+</IfModule>
 <IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "same-origin"

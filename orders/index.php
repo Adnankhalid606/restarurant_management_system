@@ -46,7 +46,8 @@ $sql = "SELECT
             bills.total_amount AS bill_total_amount,
             bills.payment_status AS bill_payment_status,
             COALESCE(ip.payment_count, 0) AS invoice_payment_count,
-            COALESCE(ip.total_paid, 0) AS invoice_total_paid
+            COALESCE(ip.total_paid, 0) AS invoice_total_paid,
+            EXISTS (SELECT 1 FROM invoice_adjustments WHERE bill_id = bills.id AND type IN ('refund', 'void')) AS amount_is_final
 
         FROM orders
 
@@ -300,7 +301,7 @@ require_once "../includes/header.php";
                                                             'total_amount' => $bill_total,
                                                             'total_paid' => $paid_amt,
                                                             'balance' => $balance,
-                                                            'payment_count' => $paid_amt > 0 ? (int)$order['invoice_payment_count'] : 0
+                                                            'payment_count' => $paid_amt > 0 || $order['amount_is_final'] ? (int)$order['invoice_payment_count'] : 0
                                                         ]), ENT_QUOTES, 'UTF-8'); ?>)">
                                                     <i class="bi bi-wallet2"></i>
                                                 </button>
@@ -312,8 +313,8 @@ require_once "../includes/header.php";
                                         <a href="edit.php?id=<?php echo $order["id"]; ?>" class="btn btn-sm btn-outline-primary py-1 px-2" title="Edit Order">
                                             <i class="bi bi-pencil"></i>
                                         </a>
-                                        <?php if ($_SESSION["role"] === "admin") { ?>
-                                            <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to permanently delete Order #<?php echo $order["id"]; ?>?');">
+                                        <?php if ($_SESSION["role"] === "admin" && in_array($order["status"], ["pending", "cancelled"], true)) { ?>
+                                            <form method="POST" action="delete.php" class="d-inline m-0 p-0" data-confirm="Delete Order #<?php echo $order["id"]; ?> permanently?" data-confirm-title="Delete order" data-confirm-btn="Delete" data-confirm-reason="reason">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?php echo $order["id"]; ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" title="Delete Order">

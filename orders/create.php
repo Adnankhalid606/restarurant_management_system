@@ -175,8 +175,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($error === "" && $order_type === "dine_in") {
 
-        if (table_is_reserved_now($conn, $table_id)) {
-            $error = "This table is currently reserved.";
+        try {
+            $booking_notice = check_table_bookings($conn, $table_id, $customer_id);
+        } catch (RuntimeException $e) {
+            if ($e instanceof mysqli_sql_exception) {
+                throw $e;
+            }
+            $error = $e->getMessage();
         }
     }
 
@@ -301,6 +306,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             mysqli_commit($conn);
 
+            if (!empty($booking_notice)) {
+                $_SESSION["flash_warning"] = $booking_notice;
+            }
             finish_form("view.php?id=" . $order_id);
 
         } catch (Exception $e) {
@@ -509,10 +517,11 @@ $posted_waiter_id = $_POST["waiter_id"] ?? "";
                         <label for="tableId" class="form-label pos-form-label mb-1">Dining Table <span class="text-danger">*</span></label>
                         <select name="table_id" id="tableId" class="form-select pos-form-control py-1 fs-6 searchable-select-enabled" data-searchable-portal="true" data-placeholder="Search available dining table...">
                             <option value="">-- Select Table --</option>
+                            <?php $booking_labels = get_table_booking_labels($conn); ?>
                             <?php mysqli_data_seek($tables, 0); ?>
                             <?php while ($table = mysqli_fetch_assoc($tables)) { ?>
                                 <option value="<?php echo $table["id"]; ?>" <?php if ($posted_table_id == $table["id"]) echo "selected"; ?>>
-                                    Table <?php echo htmlspecialchars($table["table_number"], ENT_QUOTES, 'UTF-8'); ?> (Capacity: <?php echo htmlspecialchars($table["capacity"], ENT_QUOTES, 'UTF-8'); ?>)
+                                    Table <?php echo htmlspecialchars($table["table_number"], ENT_QUOTES, 'UTF-8'); ?> (Capacity: <?php echo htmlspecialchars($table["capacity"], ENT_QUOTES, 'UTF-8'); ?>)<?php echo htmlspecialchars($booking_labels[$table["id"]] ?? "", ENT_QUOTES, 'UTF-8'); ?>
                                 </option>
                             <?php } ?>
                         </select>

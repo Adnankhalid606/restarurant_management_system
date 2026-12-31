@@ -134,20 +134,37 @@ function get_bill_net_paid(mysqli $conn, int $bill_id): float
     return round((float) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))["net_paid"], 2);
 }
 
-/** Keep who changed the invoice amount, how much and why. */
-function log_bill_adjustment(mysqli $conn, int $bill_id, string $type, float $amount, string $reason): void
+/** After a refund or write-off the invoice amount is final: no new discount, tax or items. */
+function bill_amount_is_final(mysqli $conn, int $bill_id): bool
+{
+    $stmt = mysqli_prepare($conn, "SELECT 1 FROM invoice_adjustments WHERE bill_id = ? AND type IN ('refund', 'void') LIMIT 1");
+    mysqli_stmt_bind_param($stmt, "i", $bill_id);
+    mysqli_stmt_execute($stmt);
+    return mysqli_num_rows(mysqli_stmt_get_result($stmt)) > 0;
+}
+
+/**
+ * Keep who changed the invoice amount, how much and why.
+ *
+ * @param float $net_amount The part of a refund or write-off that lowers sales (amount without its tax)
+ */
+function log_bill_adjustment(mysqli $conn, int $bill_id, string $type, float $amount, string $reason, float $net_amount = 0.0): void
 {
     $user_id = (int) ($_SESSION["user_id"] ?? 0) ?: null;
-    $stmt = mysqli_prepare($conn, "INSERT INTO invoice_adjustments (bill_id, type, amount, reason, created_by) VALUES (?, ?, ?, ?, ?)");
-    mysqli_stmt_bind_param($stmt, "isdsi", $bill_id, $type, $amount, $reason, $user_id);
+    $stmt = mysqli_prepare($conn, "INSERT INTO invoice_adjustments (bill_id, type, amount, net_amount, reason, created_by) VALUES (?, ?, ?, ?, ?, ?)");
+    mysqli_stmt_bind_param($stmt, "isddsi", $bill_id, $type, $amount, $net_amount, $reason, $user_id);
     mysqli_stmt_execute($stmt);
 }
 
 /**
  * Lower an invoice total (refund or write-off). Tax drops in proportion and the rest is
- * booked as discount, so sales and profit reports fall by the same amount.
+ * booked as discount. Pass the returned amount to log_bill_adjustment(), so reports count
+ * the change on the day it was made and the day of the sale keeps its figures.
+ *
+ * @param array $bill Needs id, subtotal, tax and total_amount
+ * @return float How much sales go down (without tax)
  */
-function reduce_bill_total(mysqli $conn, array $bill, float $new_total): void
+function reduce_bill_total(mysqli $conn, array $bill, float $new_total): float
 {
     $old_total = (float) $bill["total_amount"];
     $new_total = round(max(0, $new_total), 2);
@@ -158,6 +175,8 @@ function reduce_bill_total(mysqli $conn, array $bill, float $new_total): void
     $stmt = mysqli_prepare($conn, "UPDATE bills SET discount = ?, tax_type = 'manual', tax_input = ?, tax = ?, total_amount = ? WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "ddddi", $discount, $tax, $tax, $new_total, $bill_id);
     mysqli_stmt_execute($stmt);
+
+    return round(($old_total - (float) $bill["tax"]) - ($new_total - $tax), 2);
 }
 
 /**

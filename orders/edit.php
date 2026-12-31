@@ -4,6 +4,7 @@ require_once "../config/database.php";
 require_once "../includes/role.php";
 require_once "../includes/helpers.php";
 require_once "../kitchen/service.php";
+require_once "../includes/reservation-service.php";
 
 requireRole(["admin", "waiter"]);
 
@@ -283,6 +284,7 @@ try {
         if ($new_table["status"] !== "available") {
             throw new Exception("Selected table is not available.");
         }
+        $booking_notice = check_table_bookings($conn, $new_table_id, $customer_id);
     }
 
 
@@ -366,6 +368,9 @@ try {
     $_SESSION["flash_success"] = $status_changed
         ? "Order #$id was updated to " . ucfirst($new_status) . "."
         : "Order #$id was updated.";
+    if (!empty($booking_notice)) {
+        $_SESSION["flash_warning"] = $booking_notice;
+    }
 
     header("Location: view.php?id=" . $id);
     exit;
@@ -471,10 +476,11 @@ require_once "../includes/header.php";
                         <label for="tableId" class="form-label pos-form-label">Dining Table</label>
                         <select name="table_id" id="tableId" class="form-select pos-form-control" <?php if ($is_terminal_readonly) echo "disabled"; ?>>
                             <option value="">No Table Assigned</option>
+                            <?php $booking_labels = get_table_booking_labels($conn); ?>
                             <?php mysqli_data_seek($tables, 0); ?>
                             <?php while ($table = mysqli_fetch_assoc($tables)) { ?>
                                 <option value="<?php echo $table["id"]; ?>" <?php if ($table["id"] == $order["table_id"]) echo "selected"; ?>>
-                                    Table <?php echo htmlspecialchars($table["table_number"], ENT_QUOTES, 'UTF-8'); ?>
+                                    Table <?php echo htmlspecialchars($table["table_number"] . ($booking_labels[$table["id"]] ?? ""), ENT_QUOTES, 'UTF-8'); ?>
                                 </option>
                             <?php } ?>
                         </select>

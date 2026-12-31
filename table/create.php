@@ -52,6 +52,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 );
 
                 mysqli_stmt_execute($stmt);
+                log_activity($conn, "created", "table", (int) mysqli_insert_id($conn), "Table $table_number, $capacity seats");
 
                 finish_form("index.php");
             } catch (mysqli_sql_exception $e) {

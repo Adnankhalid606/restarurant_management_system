@@ -106,6 +106,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     // 4. Record audit trail with explicit reference_type = 'opening_valuation'
                     mysqli_stmt_bind_param($audit_stmt, "idi", $mat_id, $cost, $acting_user_id);
                     mysqli_stmt_execute($audit_stmt);
+                    log_activity($conn, "opening cost set", "raw material", $mat_id, $mat["name"] . ", Rs. $cost per unit");
                     $updated_count++;
                 } else {
                     $skipped_count++;

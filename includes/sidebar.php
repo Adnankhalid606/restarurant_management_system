@@ -212,6 +212,12 @@ function isItemActive($key, $script_name, $active_menu) {
                 <i class="bi bi-clock-history"></i>
                 <span>Activity Log</span>
             </a>
+
+            <a href="<?php echo $base_path; ?>settings/index.php"
+               class="sidebar-link <?php echo isItemActive('settings', $script_name, $active_menu) ? 'active' : ''; ?>">
+                <i class="bi bi-percent"></i>
+                <span>Tax Settings</span>
+            </a>
         <?php } ?>
     </div>
 

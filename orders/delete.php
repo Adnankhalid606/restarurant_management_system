@@ -67,9 +67,16 @@ try {
     }
 
     // 3. Operational & Inventory Safeguards
-    // Check if order has completed kitchen fulfillment
+    // Once the kitchen has started, the order must be cancelled so its ingredients are recorded as wastage
+    if (in_array($order["status"], ["preparing", "ready"], true)) {
+        throw new Exception("Cannot delete Order #$id: the kitchen has already started it. Please cancel it instead, so the used ingredients are recorded.");
+    }
     if ($order["status"] === "completed") {
         throw new Exception("Cannot delete Order #$id: This order has completed kitchen fulfillment and inventory stock reductions have already been recorded.");
+    }
+    $reason = posted_reason();
+    if ($reason === "") {
+        throw new Exception("Please enter a reason for deleting this order.");
     }
 
     // Direct check for associated inventory transactions
@@ -97,7 +104,7 @@ try {
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
 
-    log_activity($conn, "deleted", "order", $id, "Total Rs. " . number_format((float) $order["total_amount"], 2));
+    log_activity($conn, "deleted", "order", $id, "Was {$order["status"]}, total Rs. " . number_format((float) $order["total_amount"], 2) . ". Reason: $reason");
 
     mysqli_commit($conn);
 

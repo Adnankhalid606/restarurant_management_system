@@ -101,6 +101,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($error === "" && !is_valid_date($posted_salary_date)) {
         $error = "Please enter a valid disbursement date.";
     }
+    // A monthly salary may be dated up to the end of the current month
+    if ($error === "" && $posted_salary_date > date("Y-m-t")) {
+        $error = "The salary date cannot be after the end of this month.";
+    }
 
     // The same month or day is recorded only once, unless it is marked as an extra payment
     if ($error === "") {
@@ -148,6 +152,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         );
 
         if (mysqli_stmt_execute($stmt)) {
+            log_activity($conn, "created", "salary", (int) mysqli_insert_id($conn), "Staff #$posted_user_id, Rs. " . number_format($amount, 2) . ", $posted_salary_type, $posted_salary_date, $posted_payment_status");
             mysqli_commit($conn);
             $_SESSION["flash_success"] = "Salary record of Rs. " . number_format($amount, 2) . " was successfully logged.";
             finish_form("index.php");
@@ -263,6 +268,7 @@ require_once "../includes/header.php";
                             </label>
                             <input type="date" 
                                    name="salary_date" 
+                                   max="<?php echo date('Y-m-t'); ?>"
                                    value="<?php echo htmlspecialchars($posted_salary_date, ENT_QUOTES, 'UTF-8'); ?>" 
                                    class="form-control" 
                                    required>

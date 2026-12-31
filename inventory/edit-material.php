@@ -83,6 +83,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $error = "Cannot change unit to " . htmlspecialchars($new_uom["name"], ENT_QUOTES, 'UTF-8') . " ($unit_symbol): Current stock on hand (" . number_format($current_stock_val, 3) . ") contains a fractional amount. Reconcile stock to a whole number before changing unit policy.";
             } elseif (!is_numeric($minimum_stock_raw) || (float)$minimum_stock_raw < 0) {
                 $error = "Minimum stock threshold must be a non-negative number.";
+            } elseif (abs((float) $minimum_stock_raw - round((float) $minimum_stock_raw, 3)) > 1e-9) {
+                $error = "Minimum stock threshold can have at most 3 decimal places.";
             } elseif ($allow_decimal === 0 && (strpos($minimum_stock_raw, '.') !== false && rtrim(explode('.', $minimum_stock_raw)[1], '0') !== '')) {
                 $error = "Fractional quantities are not allowed for minimum stock threshold for " . htmlspecialchars($new_uom["name"], ENT_QUOTES, 'UTF-8') . " ($unit_symbol).";
             } else {
@@ -109,6 +111,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 );
 
                 if (mysqli_stmt_execute($stmt)) {
+                    log_activity($conn, "edited", "raw material", $id, sprintf(
+                        "Before: %s, %s, minimum %s. After: %s, %s, minimum %s",
+                        $material["name"], $material["unit"], formatQuantityUom($material["minimum_stock"]),
+                        $name, $unit_symbol, formatQuantityUom($minimum_stock)
+                    ));
                     $_SESSION["flash_success"] = "Raw material details updated successfully.";
                     header("Location: materials.php");
                     exit;

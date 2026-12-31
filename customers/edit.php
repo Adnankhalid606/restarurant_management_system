@@ -64,6 +64,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
 
             mysqli_stmt_execute($stmt);
+            log_activity($conn, "edited", "customer", $id, $customer["name"] === $name ? "$name: contact details" : "{$customer["name"]} to $name");
 
             header("Location: index.php");
             exit;

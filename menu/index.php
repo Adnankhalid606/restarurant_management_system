@@ -5,7 +5,7 @@ require_once "../includes/role.php";
 
 requireRole(["admin", "waiter", "kitchen"]);
 
-$sql = "SELECT * FROM menu_items ORDER BY id DESC";
+$sql = "SELECT *, EXISTS (SELECT 1 FROM recipes WHERE menu_item_id = menu_items.id) AS has_recipe FROM menu_items ORDER BY id DESC";
 
 $result = mysqli_query($conn, $sql);
 
@@ -239,6 +239,11 @@ require_once "../includes/header.php";
                                 <?php } else { ?>
                                     <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
                                         <i class="bi bi-slash-circle me-1"></i>Unavailable
+                                    </span>
+                                <?php } ?>
+                                <?php if (!$item["has_recipe"]) { ?>
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1" title="No stock is deducted for this dish">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>No recipe
                                     </span>
                                 <?php } ?>
                             </td>

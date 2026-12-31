@@ -33,6 +33,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Expense transaction date is required.";
     } elseif (!is_valid_date($expense_date)) {
         $error = "Please enter a valid expense date.";
+    } elseif (!is_past_or_today($expense_date)) {
+        $error = "The expense date cannot be in the future.";
     } else {
         $amount = round((float) $amount_raw, 2);
 
@@ -57,10 +59,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $expense_date
             );
 
+            mysqli_begin_transaction($conn);
             mysqli_stmt_execute($stmt);
+            log_activity($conn, "created", "expense", (int) mysqli_insert_id($conn), "$expense_head, Rs. " . number_format($amount, 2) . ", $expense_date");
+            mysqli_commit($conn);
 
             finish_form("index.php");
         } catch (mysqli_sql_exception $e) {
+            mysqli_rollback($conn);
             $error = "Database error while recording operating expense.";
         }
     }
@@ -190,6 +196,7 @@ $posted_date = $_POST["expense_date"] ?? date("Y-m-d");
                                     class="form-control pos-form-control border-start-0"
                                     id="expenseDate"
                                     name="expense_date"
+                                    max="<?php echo date('Y-m-d'); ?>"
                                     value="<?php echo htmlspecialchars($_POST["expense_date"] ?? date('Y-m-d'), ENT_QUOTES, 'UTF-8'); ?>"
                                     required
                                 >

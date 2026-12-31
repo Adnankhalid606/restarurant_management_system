@@ -3,6 +3,12 @@
  * Last-resort handler: log the technical details and show staff a plain message
  * (no SQL, file paths or credentials on screen).
  */
+if (PHP_SAPI !== 'cli') {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+    header_remove('X-Powered-By');
+}
+
 set_exception_handler(function (Throwable $e) {
     error_log('Unhandled ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
 

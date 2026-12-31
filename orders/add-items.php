@@ -30,13 +30,17 @@ function load_order_open_for_items(mysqli $conn, int $id, bool $lock = false): a
         throw new Exception("Items can only be added while the order is open.");
     }
 
-    $stmt = mysqli_prepare($conn, "SELECT id, payment_status FROM bills WHERE order_id = ?" . $suffix);
+    $stmt = mysqli_prepare($conn, "SELECT id, payment_status, tax_type, tax_input FROM bills WHERE order_id = ?" . $suffix);
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
     $bill = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
     if ($bill && ($bill["payment_status"] === "paid" || get_bill_net_paid($conn, (int) $bill["id"]) > 0)) {
         throw new Exception("Payment has already been taken for this order. Please create a new order for the extra items.");
+    }
+
+    if ($bill && bill_amount_is_final($conn, (int) $bill["id"])) {
+        throw new Exception("This invoice has a refund or write-off, so its amount is final. Please create a new order for the extra items.");
     }
 
     return [$order, $bill];
@@ -86,15 +90,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         mysqli_stmt_bind_param($stmt, "dsi", $new_total, $new_status, $id);
         mysqli_stmt_execute($stmt);
 
-        // Keep the same invoice number and bring its amounts up to date
+        // Keep the same invoice number and tax rate, and bring its amounts up to date
         if ($bill) {
-            $stmt = mysqli_prepare($conn, "UPDATE bills
-                SET subtotal = ?, discount = 0, tax_type = 'percentage', tax_input = 0, tax = 0, total_amount = ?
-                WHERE id = ?");
-            mysqli_stmt_bind_param($stmt, "ddi", $new_total, $new_total, $bill["id"]);
+            $tax = $bill["tax_type"] === "manual" ? (float) $bill["tax_input"] : percentage_of($new_total, (float) $bill["tax_input"]);
+            $bill_total = round($new_total + $tax, 2);
+            if ($bill_total > 99999999.99) {
+                throw new Exception("Order total exceeds the maximum permitted limit of 99,999,999.99.");
+            }
+            $stmt = mysqli_prepare($conn, "UPDATE bills SET subtotal = ?, discount = 0, tax = ?, total_amount = ? WHERE id = ?");
+            mysqli_stmt_bind_param($stmt, "dddi", $new_total, $tax, $bill_total, $bill["id"]);
             mysqli_stmt_execute($stmt);
         }
 
+        log_activity($conn, "items added", "order", $id, "Rs. " . number_format($built["total"], 2) . ", new total Rs. " . number_format($new_total, 2));
         mysqli_commit($conn);
 
         $_SESSION["flash_success"] = "Items were added to Order #$id. New total: Rs. " . number_format($new_total, 2) . ".";

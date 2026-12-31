@@ -107,6 +107,7 @@ if (!function_exists('start_secure_session')) {
                     'samesite' => 'Lax'
                 ]);
             }
+            ini_set('session.use_strict_mode', '1'); // never accept a session id the server did not create
             session_start();
         }
     }
@@ -130,7 +131,7 @@ if (!function_exists('get_app_base_path')) {
 
         // Fallback using script path deduction
         $script_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
-        $app_dir = preg_replace('#/(auth|bills|invoices|payment-methods|customers|customer-ledger|expenses|inventory|kitchen|menu|orders|purchases|recipes|reports|reservations|salary|supplier-ledger|suppliers|table|users)(/.*)?$#i', '', $script_dir);
+        $app_dir = preg_replace('#/(auth|bills|invoices|payment-methods|customers|customer-ledger|expenses|inventory|kitchen|menu|orders|purchases|recipes|reports|reservations|activity|salary|settings|supplier-ledger|suppliers|table|users)(/.*)?$#i', '', $script_dir);
         return '/' . trim($app_dir, '/') . '/';
     }
 }
@@ -274,6 +275,34 @@ function is_last_active_admin(mysqli $conn, int $user_id): bool
 {
     $admins = mysqli_fetch_all(mysqli_query($conn, "SELECT id FROM users WHERE role = 'admin' AND is_active = 1 FOR UPDATE"), MYSQLI_ASSOC);
     return array_map('intval', array_column($admins, 'id')) === [$user_id];
+}
+
+/** Changes with the password, so every other signed-in session of the user ends when it is changed. */
+function password_mark(string $password_hash): string
+{
+    return hash('sha256', $password_hash);
+}
+
+/** True for a real date that is not after today. */
+function is_past_or_today(string $date): bool
+{
+    return is_valid_date($date) && $date <= date('Y-m-d');
+}
+
+function get_setting(mysqli $conn, string $name, string $default = ''): string
+{
+    $stmt = mysqli_prepare($conn, "SELECT value FROM app_settings WHERE name = ?");
+    mysqli_stmt_bind_param($stmt, "s", $name);
+    mysqli_stmt_execute($stmt);
+    return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt))["value"] ?? $default;
+}
+
+/** Percentage of an amount, calculated in whole paisa so rounding is always exact. */
+function percentage_of(float $amount, float $percent): float
+{
+    $paisa = (int) round($amount * 100);
+    $hundredths = (int) round($percent * 100);
+    return (intdiv($paisa, 10000) * $hundredths + intdiv($paisa % 10000 * $hundredths + 5000, 10000)) / 100;
 }
 
 /** Reason typed by the user for a cancellation or deletion; empty string when it is missing or too short. */
@@ -437,9 +466,14 @@ if (!function_exists('validateMaterialQuantity')) {
 
             // Integer normalized
             $qty_float = (float) round($qty_float);
-        } else {
-            // Precision limit: max 4 decimal places
-            $qty_float = round($qty_float, 4);
+        } elseif (abs($qty_float - round($qty_float, 3)) > 1e-9) {
+            // Stock is kept with 3 decimal places; anything finer would be saved as a different amount
+            return [
+                'valid' => false,
+                'quantity' => $qty_float,
+                'error' => "$operationContext can have at most 3 decimal places (smallest amount 0.001).",
+                'material' => $mat
+            ];
         }
 
         return [
@@ -529,12 +563,12 @@ if (!function_exists('ensureOrderInvoice')) {
 
         $subtotal = round($items_subtotal > 0 ? $items_subtotal : (float) $order["total_amount"], 2);
 
-        // 4. Initial values for newly generated invoice (before first payment collection)
+        // 4. New invoices get the tax rate set by the admin; a discount can be added with the first payment
         $discount = 0.00;
         $tax_type = "percentage";
-        $tax_input = 0.00;
-        $tax = 0.00;
-        $total_amount = $subtotal;
+        $tax_input = (float) get_setting($conn, "tax_rate", "0");
+        $tax = percentage_of($subtotal, $tax_input);
+        $total_amount = round($subtotal + $tax, 2);
         $payment_status = "unpaid";
 
         // 5. Insert invoice record
@@ -617,7 +651,7 @@ if (!function_exists('get_inventory_adjustment_reasons')) {
 
 if (!function_exists('get_inventory_wastage_reasons')) {
     /**
-     * Adjustment reasons that represent true wastage/loss expenses on the Accrual P&L.
+     * Adjustment reasons shown as wastage on the Accrual P&L. All other corrections are shown as stock differences.
      */
     function get_inventory_wastage_reasons(): array
     {
@@ -704,6 +738,9 @@ if (!function_exists('create_raw_material_with_opening_stock')) {
 
         $current_stock = (float) $current_stock_raw;
         $minimum_stock = (float) $minimum_stock_raw;
+        if (abs($current_stock - round($current_stock, 3)) > 1e-9 || abs($minimum_stock - round($minimum_stock, 3)) > 1e-9) {
+            return ['success' => false, 'material_id' => 0, 'error' => 'Stock quantities can have at most 3 decimal places.'];
+        }
         $created_by = ($acting_user_id > 0) ? $acting_user_id : null;
 
         // Opening stock without a cost would understate food cost and overstate profit
@@ -750,6 +787,7 @@ if (!function_exists('create_raw_material_with_opening_stock')) {
                 mysqli_stmt_close($tx_stmt);
             }
 
+            log_activity($conn, 'created', 'raw material', $material_id, "$name, opening stock " . formatQuantityUom($current_stock) . " $unit_symbol");
             mysqli_commit($conn);
             return ['success' => true, 'material_id' => $material_id, 'error' => ''];
         } catch (Exception $e) {

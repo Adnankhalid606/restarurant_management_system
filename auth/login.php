@@ -10,6 +10,8 @@ $error = "";
 if (isset($_GET["error"])) {
     if ($_GET["error"] === "deactivated") {
         $error = "Your account has been deactivated. Please contact your system administrator.";
+    } elseif ($_GET["error"] === "password") {
+        $error = "The password of this account was changed. Please sign in with the new password.";
     } elseif ($_GET["error"] === "expired") {
         $error = "Your session has expired due to 30 minutes of inactivity. Please sign in again.";
     }
@@ -71,6 +73,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION["user_email"] = $user["email"];
             $_SESSION["role"] = $user["role"];
             $_SESSION["last_activity"] = time();
+            $_SESSION["password_mark"] = password_mark($user["password"]);
 
             header("Location: ../index.php");
             exit;

@@ -121,7 +121,26 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $id
         );
 
+        mysqli_begin_transaction($conn);
         if (mysqli_stmt_execute($stmt)) {
+            $changes = [];
+            if ($item["name"] !== $name) $changes[] = "name {$item["name"]} to $name";
+            if ((string) $item["category"] !== $category) $changes[] = "category {$item["category"]} to $category";
+            if (round((float) $item["price"], 2) !== $price) $changes[] = "price Rs. " . number_format((float) $item["price"], 2) . " to Rs. " . number_format($price, 2);
+            if ((int) $item["is_available"] !== (int) $is_available) $changes[] = $is_available ? "marked available" : "marked not available";
+            if ($item["image"] !== $new_image_filename) $changes[] = "image changed";
+            if ($changes) {
+                log_activity($conn, "edited", "menu item", $id, "$name: " . implode(", ", $changes));
+            }
+            mysqli_commit($conn);
+
+            $stmt = mysqli_prepare($conn, "SELECT 1 FROM recipes WHERE menu_item_id = ?");
+            mysqli_stmt_bind_param($stmt, "i", $id);
+            mysqli_stmt_execute($stmt);
+            if ($is_available && mysqli_num_rows(mysqli_stmt_get_result($stmt)) === 0) {
+                $_SESSION["flash_warning"] = "$name can be ordered but has no recipe, so no stock will be deducted for it. Please add a recipe.";
+            }
+
             // Only delete the old physical image after the database update succeeds
             if (!empty($old_image_to_delete) && $old_image_to_delete !== $new_image_filename) {
                 $old_file_path = dirname(__DIR__) . "/assets/uploads/menu/" . $old_image_to_delete;

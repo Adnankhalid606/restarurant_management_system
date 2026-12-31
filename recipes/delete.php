@@ -37,6 +37,11 @@ if (!$deleted) {
 mysqli_begin_transaction($conn);
 
 try {
+    // Without a recipe no stock would be deducted, so the dish cannot be ordered until it has one again
+    $stmt = mysqli_prepare($conn, "UPDATE menu_items JOIN recipes ON recipes.menu_item_id = menu_items.id SET is_available = 0 WHERE recipes.id = ?");
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    mysqli_stmt_execute($stmt);
+
     // Delete recipe items
     $sql = "DELETE FROM recipe_items WHERE recipe_id = ?";
     $stmt = mysqli_prepare($conn, $sql);
@@ -53,9 +58,9 @@ try {
         throw new Exception("Failed to delete recipe.");
     }
 
+    log_activity($conn, "deleted", "recipe", $id, $deleted["name"] . ". Dish marked as not available");
     mysqli_commit($conn);
-    log_activity($conn, "deleted", "recipe", $id, $deleted["name"]);
-    $_SESSION["flash_success"] = "Recipe mapping was successfully removed.";
+    $_SESSION["flash_success"] = "The recipe was deleted and " . $deleted["name"] . " is now marked as not available.";
     header("Location: index.php");
     exit;
 

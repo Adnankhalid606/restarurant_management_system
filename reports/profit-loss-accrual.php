@@ -7,6 +7,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/report-service.php";
 
 requireRole(["admin"]);
 
@@ -14,42 +15,19 @@ $from = report_date("from", date("Y-m-01"));
 $to = report_date("to", date("Y-m-d"));
 
 // 1. REVENUE RECOGNITION (Completed orders within period)
-// Accrual Revenue Principles:
-// - Only recognized for completed guest orders (orders.status = 'completed').
-// - For billed orders: Gross Sales = bills.subtotal, Discount = bills.discount, Billed Net = bills.subtotal - bills.discount.
-// - For unbilled completed orders: Gross Sales = Net Revenue = orders.total_amount, Discount = 0.
-// This strictly prevents double-counting discounts and transparently accounts for orders completed without generated invoices.
-$rev_sql = "
-    SELECT 
-        COUNT(orders.id) AS completed_orders_count,
-        COALESCE(SUM(CASE WHEN bills.id IS NOT NULL THEN 1 ELSE 0 END), 0) AS billed_orders_count,
-        COALESCE(SUM(CASE WHEN bills.id IS NULL THEN 1 ELSE 0 END), 0) AS unbilled_orders_count,
-        COALESCE(SUM(CASE WHEN bills.id IS NOT NULL THEN bills.subtotal ELSE 0 END), 0) AS billed_gross_sales,
-        COALESCE(SUM(CASE WHEN bills.id IS NOT NULL THEN bills.discount ELSE 0 END), 0) AS billed_discounts,
-        COALESCE(SUM(CASE WHEN bills.id IS NULL THEN orders.total_amount ELSE 0 END), 0) AS unbilled_revenue
-    FROM orders
-    LEFT JOIN bills ON orders.id = bills.order_id
-    WHERE orders.status = 'completed'
-    AND orders.completed_at >= ? AND orders.completed_at < DATE_ADD(?, INTERVAL 1 DAY)
-";
-$rev_stmt = mysqli_prepare($conn, $rev_sql);
-mysqli_stmt_bind_param($rev_stmt, "ss", $from, $to);
-mysqli_stmt_execute($rev_stmt);
-$rev_res = mysqli_fetch_assoc(mysqli_stmt_get_result($rev_stmt));
+// Completed orders count with their original amounts; refunds and write-offs count on the day they were made.
+// Completed orders without an invoice count with their order total.
+$sales = get_sales_summary($conn, $from, $to);
 
-$completed_orders_count = (int) $rev_res["completed_orders_count"];
-$billed_orders_count    = (int) $rev_res["billed_orders_count"];
-$unbilled_orders_count  = (int) $rev_res["unbilled_orders_count"];
+$completed_orders_count = (int) $sales["orders_count"];
+$billed_orders_count    = (int) $sales["billed_count"];
+$unbilled_orders_count  = $completed_orders_count - $billed_orders_count;
 
-$billed_gross_sales     = (float) $rev_res["billed_gross_sales"];
-$billed_discounts       = (float) $rev_res["billed_discounts"];
-$unbilled_revenue       = (float) $rev_res["unbilled_revenue"];
-
-// Mathematical Aggregation
+$billed_gross_sales     = $sales["gross_sales"];
+$billed_discounts       = $sales["discounts"];
+$unbilled_revenue       = $sales["unbilled_sales"];
 $billed_net_revenue     = round($billed_gross_sales - $billed_discounts, 2);
-$gross_sales            = round($billed_gross_sales + $unbilled_revenue, 2);
-$total_discounts        = round($billed_discounts, 2);
-$net_revenue            = round($billed_net_revenue + $unbilled_revenue, 2);
+$net_revenue            = $sales["net_sales"];
 
 // 2. COST OF GOODS SOLD (COGS)
 // Measured by inventory consumption transactions for orders completed during the period.
@@ -72,25 +50,25 @@ $cogs = (float) $cogs_res["total_cogs"];
 $consumption_lines_count = (int) $cogs_res["consumption_lines_count"];
 $zero_cost_lines_count = (int) $cogs_res["zero_cost_lines_count"];
 
-// 3. INVENTORY WASTAGE / LOSSES (Only explicitly classified wastage/damage/theft_loss outflows)
+// 3. STOCK LOSSES: wastage, and stock differences from counts and corrections (surplus lowers the cost)
 $wastage_reasons = get_inventory_wastage_reasons();
 $wastage_placeholders = implode(',', array_fill(0, count($wastage_reasons), '?'));
-$waste_sql = "
-    SELECT 
-        COALESCE(SUM(total_cost), 0) AS total_wastage,
-        COUNT(id) AS waste_lines_count
+$waste_stmt = mysqli_prepare($conn, "
+    SELECT
+        COALESCE(SUM(CASE WHEN adjustment_reason IN ($wastage_placeholders) THEN total_cost ELSE 0 END), 0) AS wastage,
+        COALESCE(SUM(IF(type = 'adjustment_in', -total_cost, total_cost)), 0) AS total
     FROM inventory_transactions
-    WHERE type = 'adjustment_out'
-    AND adjustment_reason IN ($wastage_placeholders)
+    WHERE type IN ('adjustment_in', 'adjustment_out')
+    AND COALESCE(adjustment_reason, '') <> 'purchase_return'
     AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
-";
-$waste_stmt = mysqli_prepare($conn, $waste_sql);
-$waste_types = str_repeat("s", count($wastage_reasons)) . "ss";
+");
 $waste_params = array_merge($wastage_reasons, [$from, $to]);
-mysqli_stmt_bind_param($waste_stmt, $waste_types, ...$waste_params);
+mysqli_stmt_bind_param($waste_stmt, str_repeat("s", count($waste_params)), ...$waste_params);
 mysqli_stmt_execute($waste_stmt);
 $waste_res = mysqli_fetch_assoc(mysqli_stmt_get_result($waste_stmt));
-$inventory_adjustments = (float) $waste_res["total_wastage"];
+$inventory_wastage = (float) $waste_res["wastage"];
+$inventory_adjustments = (float) $waste_res["total"];
+$stock_differences = round($inventory_adjustments - $inventory_wastage, 2);
 
 // Gross Profit = Net Revenue - COGS
 $gross_profit = round($net_revenue - $cogs, 2);
@@ -337,6 +315,12 @@ require_once "../includes/header.php";
                         <span class="font-monospace text-dark">+ Rs. <?php echo number_format($unbilled_revenue, 2); ?></span>
                     </div>
                 <?php } ?>
+                <?php if ($sales["refunds"] > 0) { ?>
+                    <div class="pnl-row ps-4">
+                        <span>Less: Refunds &amp; Write-offs Made in This Period</span>
+                        <span class="font-monospace text-danger">&minus; Rs. <?php echo number_format($sales["refunds"], 2); ?></span>
+                    </div>
+                <?php } ?>
                 <div class="pnl-row ps-4 bg-light fw-bold border-top">
                     <span>Total Net Operating Revenue</span>
                     <span class="font-monospace text-success">+ Rs. <?php echo number_format($net_revenue, 2); ?></span>
@@ -375,10 +359,16 @@ require_once "../includes/header.php";
                     <span>Staff Compensation &amp; Payroll (Accrued)</span>
                     <span class="font-monospace text-danger">&minus; Rs. <?php echo number_format($total_salaries, 2); ?></span>
                 </div>
-                <?php if ($inventory_adjustments > 0) { ?>
+                <?php if ($inventory_wastage > 0) { ?>
                     <div class="pnl-row ps-4">
-                        <span>Inventory Spoilage / Damage Adjustments</span>
-                        <span class="font-monospace text-danger">&minus; Rs. <?php echo number_format($inventory_adjustments, 2); ?></span>
+                        <span>Inventory Wastage, Damage &amp; Theft</span>
+                        <span class="font-monospace text-danger">&minus; Rs. <?php echo number_format($inventory_wastage, 2); ?></span>
+                    </div>
+                <?php } ?>
+                <?php if ($stock_differences != 0) { ?>
+                    <div class="pnl-row ps-4">
+                        <span>Stock Count Differences &amp; Corrections</span>
+                        <span class="font-monospace <?php echo $stock_differences > 0 ? "text-danger" : "text-success"; ?>"><?php echo $stock_differences > 0 ? "&minus;" : "+"; ?> Rs. <?php echo number_format(abs($stock_differences), 2); ?></span>
                     </div>
                 <?php } ?>
 
@@ -389,7 +379,7 @@ require_once "../includes/header.php";
                             Net Operating <?php echo $pnl_label; ?>
                         </h5>
                         <div class="text-muted small">
-                            Calculation: Net Revenue &minus; Recipe COGS &minus; Overheads &minus; Accrued Payroll
+                            Calculation: Net Revenue &minus; Recipe COGS &minus; Overheads &minus; Accrued Payroll &minus; Stock Losses
                         </div>
                     </div>
                     <div class="text-end">

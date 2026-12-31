@@ -205,7 +205,11 @@ require_once "../includes/header.php";
                                         </a>
 
                                         <?php if (($_SESSION['role'] ?? '') === 'admin') { ?>
-                                            <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete the recipe formulation for <?php echo htmlspecialchars(addslashes($recipe['menu_item_name'])); ?>? This will stop automatic inventory deduction for this item.');">
+                                            <a href="edit.php?id=<?php echo $recipe["id"]; ?>" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" title="Edit Recipe">
+                                                <i class="bi bi-pencil"></i>
+                                                <span>Edit</span>
+                                            </a>
+                                            <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete the recipe formulation for <?php echo htmlspecialchars(addslashes($recipe['menu_item_name'])); ?>? The dish will be marked as not available until it has a recipe again.');">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?php echo $recipe["id"]; ?>">
                                                 <button type="submit" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1" title="Delete Recipe">

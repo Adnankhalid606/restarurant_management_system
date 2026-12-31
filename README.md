@@ -193,7 +193,7 @@ C:\xampp\php\php.exe database\create-db-user.php
 
 Visit:
 ```
-http://localhost/restaurant_management_system/
+http://localhost/restarurant_management_system/
 ```
 
 Login with the username (or email) and password you just created.

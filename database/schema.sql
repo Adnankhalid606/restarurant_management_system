@@ -733,6 +733,7 @@ CREATE TABLE invoice_adjustments (
   bill_id int(11) NOT NULL,
   type enum('discount','refund','correction','void') NOT NULL,
   amount decimal(10,2) NOT NULL,
+  net_amount decimal(10,2) NOT NULL DEFAULT 0.00,
   reason varchar(255) NOT NULL,
   created_by int(11) DEFAULT NULL,
   created_at timestamp NOT NULL DEFAULT current_timestamp(),
@@ -796,6 +797,13 @@ CREATE TABLE purchase_returns (
   CONSTRAINT fk_purchase_returns_purchase FOREIGN KEY (purchase_id) REFERENCES purchases (id),
   CONSTRAINT fk_purchase_returns_item FOREIGN KEY (purchase_item_id) REFERENCES purchase_items (id),
   CONSTRAINT fk_purchase_returns_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE app_settings (
+  name varchar(50) NOT NULL,
+  value varchar(255) NOT NULL,
+  updated_at timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 COMMIT;
 

@@ -93,11 +93,16 @@ try {
 
     $final_invoice_total = round((float) $bill["total_amount"], 2);
 
-    // 3. No money held yet (first payment, or everything was refunded): apply discount and tax
-    if ($current_paid <= 0) {
+    // 3. No money held yet: apply discount and tax. After a refund or write-off the total stays as it is
+    if ($current_paid <= 0 && !bill_amount_is_final($conn, $id)) {
         $discount_raw = trim($_POST["discount"] ?? "0");
-        $tax_type = trim($_POST["tax_type"] ?? "percentage");
-        $tax_input_raw = trim($_POST["tax_input"] ?? "0");
+        $tax_type = $bill["tax_type"];
+        $tax_input_raw = $bill["tax_input"];
+        // Waiters collect the tax that is already on the invoice; only an admin can change it
+        if ($_SESSION["role"] === "admin") {
+            $tax_type = trim($_POST["tax_type"] ?? $tax_type);
+            $tax_input_raw = trim($_POST["tax_input"] ?? $tax_input_raw);
+        }
 
         if (!is_numeric($discount_raw) || (float)$discount_raw < 0) {
             throw new Exception("Discount amount must be a non-negative number.");
@@ -128,44 +133,25 @@ try {
         }
         $tax_input = round((float)$tax_input_raw, 2);
 
-        // Precise integer arithmetic (in paisa) to prevent floating point inaccuracies
-        $max_monetary_paisa = 9999999999;
-        $subtotal_paisa = (int) round($subtotal * 100);
-        $discount_paisa = (int) round($discount * 100);
-
-        if ($tax_type === "manual") {
-            $tax_paisa = (int) round($tax_input * 100);
-        } else {
-            // Percentage tax calculated on original subtotal before discount
-            $tax_input_cents = (int) round($tax_input * 100);
-            $S_q = intdiv($subtotal_paisa, 10000);
-            $S_r = $subtotal_paisa % 10000;
-            $term1 = $S_q * $tax_input_cents;
-            $inner_remainder = $S_r * $tax_input_cents + 5000;
-            $term2 = intdiv($inner_remainder, 10000);
-            $tax_paisa = $term1 + $term2;
+        if ($tax_input > 99999999.99) {
+            throw new Exception("Tax / Surcharge exceeds the maximum permitted limit of 99,999,999.99.");
         }
 
-        if ($tax_paisa > $max_monetary_paisa) {
-            throw new Exception("Calculated Tax / Surcharge exceeds the maximum permitted limit of 99,999,999.99.");
-        }
-
-        $total_paisa = ($subtotal_paisa - $discount_paisa) + $tax_paisa;
-        if ($total_paisa > $max_monetary_paisa) {
+        // Percentage tax is calculated on the subtotal before discount
+        $tax = $tax_type === "manual" ? $tax_input : percentage_of($subtotal, $tax_input);
+        $final_invoice_total = round($subtotal - $discount + $tax, 2);
+        if ($tax > 99999999.99 || $final_invoice_total > 99999999.99) {
             throw new Exception("Total invoice amount exceeds the maximum permitted limit of 99,999,999.99.");
         }
-        if ($total_paisa < 0) {
-            throw new Exception("Final invoice total cannot be negative.");
-        }
-
-        $tax = round($tax_paisa / 100, 2);
-        $final_invoice_total = round($total_paisa / 100, 2);
 
         // Atomically update bills record with the finalized adjustments and total
         $upd_bill = mysqli_prepare($conn, "UPDATE bills SET discount = ?, tax_type = ?, tax_input = ?, tax = ?, total_amount = ? WHERE id = ?");
         mysqli_stmt_bind_param($upd_bill, "dsdddi", $discount, $tax_type, $tax_input, $tax, $final_invoice_total, $id);
         if (!mysqli_stmt_execute($upd_bill)) {
             throw new Exception("Failed to update invoice adjustments: " . mysqli_error($conn));
+        }
+        if ($tax !== round((float) $bill["tax"], 2)) {
+            log_activity($conn, "tax changed", "invoice", $id, "Rs. " . number_format((float) $bill["tax"], 2) . " to Rs. " . number_format($tax, 2));
         }
         if ($discount > 0) {
             log_bill_adjustment($conn, $id, "discount", $discount, $discount_reason);

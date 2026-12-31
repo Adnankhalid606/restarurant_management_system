@@ -153,6 +153,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $_SESSION["user_name"] = $name;
                     $_SESSION["username"] = $username;
                     $_SESSION["user_email"] = $email;
+                    if ($password !== "") {
+                        $_SESSION["password_mark"] = password_mark($password_hash);
+                    }
                     $_SESSION["role"] = $role;
                 }
 

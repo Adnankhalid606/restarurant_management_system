@@ -4,6 +4,7 @@
  */
 
 const MAX_OVERNIGHT_BOOKING_HOURS = 12;
+const BOOKING_NOTICE_MINUTES = 60;
 
 /** SQL for the moment a booking ends, next day included. */
 const RESERVATION_ENDS_AT_SQL = "TIMESTAMP(DATE_ADD(reservation_date, INTERVAL (reservation_end_time <= reservation_time) DAY), reservation_end_time)";
@@ -13,17 +14,60 @@ function reservation_ends_next_day(array $reservation): bool
     return strtotime($reservation["reservation_end_time"]) <= strtotime($reservation["reservation_time"]);
 }
 
-function table_is_reserved_now(mysqli $conn, int $table_id): bool
+/**
+ * Open bookings that are running now or start within BOOKING_NOTICE_MINUTES, earliest first.
+ *
+ * @return array<int, array> Rows with table_id, table_number, customer_id, customer_name, starts_at and ends_at
+ */
+function get_upcoming_bookings(mysqli $conn): array
 {
     $now = date("Y-m-d H:i:s");
-    $stmt = mysqli_prepare($conn, "SELECT id FROM reservations
-        WHERE table_id = ? AND status IN ('pending', 'confirmed')
+    $soon = date("Y-m-d H:i:s", strtotime("+" . BOOKING_NOTICE_MINUTES . " minutes"));
+    $stmt = mysqli_prepare($conn, "SELECT reservations.table_id, reservations.customer_id, restaurant_tables.table_number,
+            customers.name AS customer_name, TIMESTAMP(reservation_date, reservation_time) AS starts_at, " . RESERVATION_ENDS_AT_SQL . " AS ends_at
+        FROM reservations
+        JOIN customers ON customers.id = reservations.customer_id
+        JOIN restaurant_tables ON restaurant_tables.id = reservations.table_id
+        WHERE reservations.status IN ('pending', 'confirmed')
         AND TIMESTAMP(reservation_date, reservation_time) <= ?
         AND " . RESERVATION_ENDS_AT_SQL . " > ?
-        LIMIT 1");
-    mysqli_stmt_bind_param($stmt, "iss", $table_id, $now, $now);
+        ORDER BY starts_at");
+    mysqli_stmt_bind_param($stmt, "ss", $soon, $now);
     mysqli_stmt_execute($stmt);
-    return mysqli_num_rows(mysqli_stmt_get_result($stmt)) > 0;
+    return mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+}
+
+/** @return array<int, string> Text for the table list, for example " - booked 08:00 PM, Ali" */
+function get_table_booking_labels(mysqli $conn): array
+{
+    $labels = [];
+    foreach (get_upcoming_bookings($conn) as $booking) {
+        $labels[$booking["table_id"]] ??= " - booked " . formatTime($booking["starts_at"]) . ", " . $booking["customer_name"];
+    }
+    return $labels;
+}
+
+/**
+ * Check the bookings of a table before guests are seated there. The guest who booked it is always welcome.
+ *
+ * @return string Notice about a booking that starts soon, or an empty string
+ * @throws RuntimeException When the table is booked right now for someone else
+ */
+function check_table_bookings(mysqli $conn, int $table_id, ?int $customer_id): string
+{
+    $notice = "";
+    foreach (get_upcoming_bookings($conn) as $booking) {
+        if ((int) $booking["table_id"] !== $table_id || (int) $booking["customer_id"] === $customer_id) {
+            continue;
+        }
+        $name = $booking["customer_name"];
+        if (strtotime($booking["starts_at"]) <= time()) {
+            throw new RuntimeException("Table " . $booking["table_number"] . " is booked for $name until " . formatTime($booking["ends_at"])
+                . ". If this is their order, select $name as the customer. If they did not come, cancel the booking first.");
+        }
+        $notice = $notice ?: "Table " . $booking["table_number"] . " is booked for $name from " . formatTime($booking["starts_at"]) . " today, so it must be free by then.";
+    }
+    return $notice;
 }
 
 /**

@@ -2,6 +2,7 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/report-service.php";
 
 requireRole(["admin"]);
 
@@ -13,7 +14,7 @@ $sql = "
         purchases.id,
         purchases.purchase_date,
         suppliers.name AS supplier_name,
-        purchases.total_amount,
+        purchases.total_amount + COALESCE((SELECT SUM(amount) FROM purchase_returns WHERE purchase_id = purchases.id), 0) AS total_amount,
         purchases.payment_status
     FROM purchases
     LEFT JOIN suppliers
@@ -43,6 +44,9 @@ while ($row = mysqli_fetch_assoc($result)) {
 
     $total_amount += $row["total_amount"];
 }
+
+$returned = get_purchase_summary($conn, $from, $to)["returned"];
+$net_purchases = round($total_amount - $returned, 2);
 
 $page_title = "Purchases Report";
 $active_menu = "reports";
@@ -143,7 +147,10 @@ require_once "../includes/header.php";
         <div class="pos-card p-3 d-flex align-items-center justify-content-between">
             <div>
                 <span class="text-muted small d-block">Total Procurement Cost</span>
-                <span class="fs-4 fw-bold text-dark font-monospace">Rs. <?php echo number_format($total_amount, 2); ?></span>
+                <span class="fs-4 fw-bold text-dark font-monospace">Rs. <?php echo number_format($net_purchases, 2); ?></span>
+                <?php if ($returned > 0) { ?>
+                    <span class="text-muted small d-block">Rs. <?php echo number_format($total_amount, 2); ?> bought, Rs. <?php echo number_format($returned, 2); ?> returned in this period</span>
+                <?php } ?>
             </div>
             <div class="badge-subtle badge-status-preparing p-2 rounded">
                 <i class="bi bi-cash-stack fs-4 text-primary"></i>

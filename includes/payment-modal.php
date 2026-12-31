@@ -63,7 +63,7 @@ $active_methods = $active_methods ?? [];
                     <!-- Lock Notice (Shown only if payments already exist) -->
                     <div id="locked_adjustments_notice" class="alert alert-light border small rb-text-muted py-2 px-3 mb-3 d-none">
                         <i class="bi bi-lock-fill me-1 text-secondary"></i>
-                        <span>Adjustments are permanently locked because payment history already exists for this invoice.</span>
+                        <span>The amounts are locked because this invoice already has a payment or refund.</span>
                     </div>
 
                     <div class="card p-3 rb-surface-subtle border">
@@ -95,7 +95,7 @@ $active_methods = $active_methods ?? [];
                                     <option value="percentage">Percentage (%)</option>
                                     <option value="manual">Manual Fixed Amount (Rs.)</option>
                                 </select>
-                                <div class="form-text small text-muted">Calculated on order subtotal.</div>
+                                <div class="form-text small text-muted"><?php echo ($_SESSION["role"] ?? "") === "admin" ? "Calculated on order subtotal." : "Only an admin can change the tax."; ?></div>
                             </div>
 
                             <div class="col-12 col-md-4">
@@ -214,6 +214,7 @@ $active_methods = $active_methods ?? [];
 
 <script>
 let currentInvoiceData = null;
+const canEditTax = <?php echo ($_SESSION["role"] ?? "") === "admin" ? "true" : "false"; ?>;
 
 function openPaymentCollectionModal(data) {
     currentInvoiceData = data;
@@ -260,8 +261,8 @@ function openPaymentCollectionModal(data) {
         lockNotice.classList.add('d-none');
 
         discountInput.disabled = false;
-        taxTypeSelect.disabled = false;
-        taxInput.disabled = false;
+        taxTypeSelect.disabled = !canEditTax;
+        taxInput.disabled = !canEditTax;
 
         discountInput.value = parseFloat(data.discount || 0).toFixed(2);
         taxTypeSelect.value = data.tax_type || 'percentage';

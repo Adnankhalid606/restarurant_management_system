@@ -247,7 +247,9 @@ $total_active = count($active_orders);
 <!-- Client-side Interactive KDS Workflow Controller -->
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const AUTO_REFRESH_SECONDS = 15;
     let activeCancelOrderId = null;
+    let statusChanges = 0; // counts started and finished changes, so an older refresh never overwrites them
     let cancelModalInstance = null;
 
     const modalEl = document.getElementById('kdsCancelModal');
@@ -369,6 +371,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         if (ticket) {
             ticket.dataset.transitioning = '1';
+            statusChanges++;
         }
 
         if (triggerBtn) {
@@ -406,6 +409,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (ticket) {
                 delete ticket.dataset.transitioning;
+                statusChanges++;
                 if (actualStatus === 'completed' || actualStatus === 'cancelled') {
                     // Smooth exit animation
                     ticket.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
@@ -445,6 +449,37 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+
+    // Load new and changed tickets without reloading the page
+    async function refreshQueue() {
+        const isBusy = () => document.hidden || modalEl.classList.contains('show') || document.querySelector('.kds-ticket[data-transitioning]');
+        if (isBusy()) return;
+
+        const changesBefore = statusChanges;
+        const response = await fetch('index.php', { headers: { 'X-Auto-Refresh': '1' } });
+        if (response.redirected) {
+            window.location.reload(); // signed out
+            return;
+        }
+        if (!response.ok) return;
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        if (isBusy() || statusChanges !== changesBefore) return;
+
+        const knownIds = new Set([...document.querySelectorAll('.kds-ticket')].map(ticket => ticket.id));
+        const newTickets = [...page.querySelectorAll('.kds-ticket')].filter(ticket => !knownIds.has(ticket.id));
+        ['pending', 'preparing', 'ready'].forEach(stage => {
+            const current = document.getElementById(`tickets-container-${stage}`);
+            const fresh = page.getElementById(`tickets-container-${stage}`);
+            if (current && fresh && current.innerHTML !== fresh.innerHTML) {
+                current.replaceChildren(...document.importNode(fresh, true).childNodes);
+            }
+        });
+        updateKdsColumnStates();
+        if (newTickets.length > 0) {
+            showKdsNotice(newTickets.length === 1 ? 'A new order has arrived.' : `${newTickets.length} new orders have arrived.`, true);
+        }
+    }
+    setInterval(() => refreshQueue().catch(err => console.warn('Kitchen refresh failed:', err)), AUTO_REFRESH_SECONDS * 1000);
 
     // Event Delegation: Primary Workflow Buttons (Start Preparing, Mark Ready, Mark Completed)
     document.addEventListener('click', function(e) {

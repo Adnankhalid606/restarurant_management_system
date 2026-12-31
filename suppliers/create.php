@@ -6,6 +6,9 @@ require_once "../includes/role.php";
 requireRole(["admin"]);
 
 
+$error = "";
+$name = $phone = $address = "";
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (!verify_csrf_token()) {
@@ -18,24 +21,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $address = trim($_POST["address"] ?? "");
 
 
-    $sql = "INSERT INTO suppliers
-            (name, phone, address)
-            VALUES (?, ?, ?)";
+    if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
+        $error = "Supplier name must be between 2 and 100 characters.";
+    } else {
+        $sql = "INSERT INTO suppliers
+                (name, phone, address)
+                VALUES (?, ?, ?)";
 
-    $stmt = mysqli_prepare($conn, $sql);
+        $stmt = mysqli_prepare($conn, $sql);
 
-    mysqli_stmt_bind_param(
-        $stmt,
-        "sss",
-        $name,
-        $phone,
-        $address
-    );
+        mysqli_stmt_bind_param(
+            $stmt,
+            "sss",
+            $name,
+            $phone,
+            $address
+        );
 
-    mysqli_stmt_execute($stmt);
+        mysqli_begin_transaction($conn);
+        mysqli_stmt_execute($stmt);
+        log_activity($conn, "created", "supplier", (int) mysqli_insert_id($conn), $name);
+        mysqli_commit($conn);
 
-
-    finish_form("index.php");
+        finish_form("index.php");
+    }
 }
 
 $page_title = "Add Supplier";
@@ -57,6 +66,10 @@ require_once "../includes/header.php";
         </a>
     </div>
 </div>
+
+<?php if ($error !== "") { ?>
+    <div class="alert alert-danger py-2 px-3 mb-3" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES, "UTF-8"); ?></div>
+<?php } ?>
 
 <form method="POST">
     <?php echo csrf_field(); ?>
@@ -87,6 +100,8 @@ require_once "../includes/header.php";
                                 class="form-control pos-form-control border-start-0"
                                 id="supplierName"
                                 name="name"
+                                maxlength="100"
+                                value="<?php echo htmlspecialchars($name, ENT_QUOTES, "UTF-8"); ?>"
                                 placeholder="e.g. Metro Wholesale Foods &amp; Provisions"
                                 required
                             >
@@ -110,6 +125,7 @@ require_once "../includes/header.php";
                                 class="form-control pos-form-control border-start-0"
                                 id="supplierPhone"
                                 name="phone"
+                                value="<?php echo htmlspecialchars($phone, ENT_QUOTES, "UTF-8"); ?>"
                                 placeholder="e.g. +92 300 1234567"
                                 required
                             >
@@ -135,7 +151,7 @@ require_once "../includes/header.php";
                                 rows="3"
                                 placeholder="e.g. Plot #45, Industrial Wholesale Market, Sector I-9/2, Islamabad"
                                 required
-                            ></textarea>
+                            ><?php echo htmlspecialchars($address, ENT_QUOTES, "UTF-8"); ?></textarea>
                         </div>
                         <div class="form-text text-muted small">
                             Delivery warehouse or physical business location for material pick-ups and official correspondence.

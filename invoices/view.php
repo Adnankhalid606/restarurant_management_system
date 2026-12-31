@@ -133,7 +133,7 @@ $grand_total = round((float) $invoice["total_amount"], 2);
 $balance_due = round(max(0, $grand_total - $total_paid), 2);
 
 // Discount and tax are locked only while money is held; after a full correction they can be set again
-$payment_count = $total_paid > 0 ? count($payments) : 0;
+$payment_count = $total_paid > 0 || bill_amount_is_final($conn, (int) $invoice["id"]) ? count($payments) : 0;
 $is_fully_paid = ($invoice["payment_status"] === "paid" || $balance_due <= 0);
 $is_partial = (!$is_fully_paid && $total_paid > 0);
 
@@ -1077,7 +1077,7 @@ require_once "../includes/header.php";
                     <?php if ($payment_count > 0) { ?>
                         <div class="alert alert-light border small text-muted py-2 px-3 mb-3">
                             <i class="bi bi-lock-fill me-1 text-secondary"></i>
-                            <span>Adjustments are permanently locked because payment history already exists for this invoice.</span>
+                            <span>The amounts are locked because this invoice already has a payment or refund.</span>
                         </div>
                     <?php } ?>
 
@@ -1108,11 +1108,11 @@ require_once "../includes/header.php";
                                 <label for="v_pay_tax_type" class="form-label fw-semibold small mb-1">
                                     Tax / Surcharge Mode
                                 </label>
-                                <select id="v_pay_tax_type" name="tax_type" class="form-select form-select-sm" <?php echo $payment_count > 0 ? 'disabled' : ''; ?>>
+                                <select id="v_pay_tax_type" name="tax_type" class="form-select form-select-sm" <?php echo $payment_count > 0 || $_SESSION["role"] !== "admin" ? 'disabled' : ''; ?>>
                                     <option value="percentage" <?php echo ($invoice["tax_type"] ?? "") === "percentage" ? "selected" : ""; ?>>Percentage (%)</option>
                                     <option value="manual" <?php echo ($invoice["tax_type"] ?? "") === "manual" ? "selected" : ""; ?>>Manual Fixed Amount (Rs.)</option>
                                 </select>
-                                <div class="form-text small text-muted">Calculated on order subtotal.</div>
+                                <div class="form-text small text-muted"><?php echo ($_SESSION["role"] ?? "") === "admin" ? "Calculated on order subtotal." : "Only an admin can change the tax."; ?></div>
                             </div>
 
                             <div class="col-12 col-md-4">
@@ -1129,7 +1129,7 @@ require_once "../includes/header.php";
                                         step="0.01" 
                                         min="0" 
                                         value="<?php echo number_format((float)($invoice["tax_input"] ?? 0), 2, '.', ''); ?>"
-                                        <?php echo $payment_count > 0 ? 'disabled' : ''; ?>
+                                        <?php echo $payment_count > 0 || $_SESSION["role"] !== "admin" ? 'disabled' : ''; ?>
                                     >
                                 </div>
                                 <div class="form-text small text-muted" id="v_tax_help_text">Tax: Rs. <?php echo number_format($invoice["tax"], 2); ?></div>

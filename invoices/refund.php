@@ -50,13 +50,14 @@ try {
 
     $total = round((float) $bill["total_amount"], 2);
     $net_paid = get_bill_net_paid($conn, $id);
+    $net_amount = 0.0;
 
     if ($type === "void") {
         $amount = round($total - $net_paid, 2);
         if ($bill["payment_status"] === "paid" || $amount <= 0) {
             throw new Exception("There is no unpaid balance to write off on this invoice.");
         }
-        reduce_bill_total($conn, $bill, $net_paid);
+        $net_amount = reduce_bill_total($conn, $bill, $net_paid);
         $done = "Unpaid balance of Rs. " . number_format($amount, 2) . " was written off.";
     } else {
         if (!preg_match('/^\d{1,8}(\.\d{1,2})?$/', $amount_raw) || (float) $amount_raw <= 0) {
@@ -84,14 +85,14 @@ try {
         mysqli_stmt_execute($stmt);
 
         if ($type === "refund") {
-            reduce_bill_total($conn, $bill, $total - $amount);
+            $net_amount = reduce_bill_total($conn, $bill, $total - $amount);
             $done = "Rs. " . number_format($amount, 2) . " was refunded to the customer.";
         } else {
             $done = "Payment of Rs. " . number_format($amount, 2) . " was reversed and is due again.";
         }
     }
 
-    log_bill_adjustment($conn, $id, $type, $amount, $reason);
+    log_bill_adjustment($conn, $id, $type, $amount, $reason, $net_amount);
     log_activity($conn, $type, "invoice", $id, "Rs. " . number_format($amount, 2) . ". Reason: $reason");
     sync_bill_payment_status($conn, $id, (int) $bill["order_id"]);
 

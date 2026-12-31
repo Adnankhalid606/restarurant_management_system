@@ -42,6 +42,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please select a valid supplier.";
     } elseif (!is_valid_date($purchase_date)) {
         $error = "Please enter a valid purchase date.";
+    } elseif (!is_past_or_today($purchase_date)) {
+        $error = "The purchase date cannot be in the future.";
     } elseif (!in_array($payment_status, ["unpaid", "paid"], true)) {
         $error = "Invalid payment status selected. Full settlement (paid) or credit invoice (unpaid) only.";
     } elseif (
@@ -336,6 +338,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 add_purchase_payment($conn, $purchase_id, $total_amount, null, "Paid when the purchase was recorded");
             }
             sync_purchase_payment_status($conn, $purchase_id);
+            log_activity($conn, "created", "purchase", $purchase_id, "Rs. " . number_format($total_amount, 2) . ", $payment_status, $purchase_date");
 
             mysqli_commit($conn);
 
@@ -442,6 +445,7 @@ require_once "../includes/header.php";
                                 <input
                                     type="date"
                                     name="purchase_date"
+                                    max="<?php echo date('Y-m-d'); ?>"
                                     class="form-control pos-form-control border-start-0"
                                     value="<?php echo htmlspecialchars($_POST["purchase_date"] ?? date('Y-m-d')); ?>"
                                     required

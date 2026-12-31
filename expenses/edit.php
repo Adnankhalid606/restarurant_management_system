@@ -63,6 +63,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Expense transaction date is required.";
     } elseif (!is_valid_date($expense_date)) {
         $error = "Please enter a valid expense date.";
+    } elseif (!is_past_or_today($expense_date)) {
+        $error = "The expense date cannot be in the future.";
     } else {
         $amount = round((float) $amount_raw, 2);
 
@@ -238,6 +240,7 @@ require_once "../includes/header.php";
                                     class="form-control pos-form-control border-start-0"
                                     id="expenseDate"
                                     name="expense_date"
+                                    max="<?php echo date('Y-m-d'); ?>"
                                     value="<?php echo htmlspecialchars($expense["expense_date"], ENT_QUOTES, 'UTF-8'); ?>"
                                     required
                                 >

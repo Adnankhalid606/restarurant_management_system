@@ -2,51 +2,18 @@
 
 require_once "../config/database.php";
 require_once "../includes/role.php";
+require_once "../includes/report-service.php";
 
 requireRole(["admin"]);
 
 $from = report_date("from", date("Y-m-01"));
 $to = report_date("to", date("Y-m-d"));
 
-$sales_sql = "
-    SELECT COALESCE(SUM(COALESCE(bills.subtotal - bills.discount, orders.total_amount)), 0) AS total_sales
-    FROM orders
-    LEFT JOIN bills
-        ON orders.id = bills.order_id
-    WHERE orders.completed_at >= ? AND orders.completed_at < DATE_ADD(?, INTERVAL 1 DAY)
-    AND orders.status = 'completed'
-";
+$sales = get_sales_summary($conn, $from, $to);
+$total_sales = $sales["net_sales"];
 
-$sales_stmt = mysqli_prepare($conn, $sales_sql);
-
-mysqli_stmt_bind_param($sales_stmt, "ss", $from, $to);
-
-mysqli_stmt_execute($sales_stmt);
-
-$sales_result = mysqli_stmt_get_result($sales_stmt);
-
-$sales_row = mysqli_fetch_assoc($sales_result);
-
-$total_sales = $sales_row["total_sales"];
-
-
-$purchase_sql = "
-    SELECT COALESCE(SUM(total_amount), 0) AS total_purchases
-    FROM purchases
-    WHERE purchase_date BETWEEN ? AND ?
-";
-
-$purchase_stmt = mysqli_prepare($conn, $purchase_sql);
-
-mysqli_stmt_bind_param($purchase_stmt, "ss", $from, $to);
-
-mysqli_stmt_execute($purchase_stmt);
-
-$purchase_result = mysqli_stmt_get_result($purchase_stmt);
-
-$purchase_row = mysqli_fetch_assoc($purchase_result);
-
-$total_purchases = $purchase_row["total_purchases"];
+$purchases = get_purchase_summary($conn, $from, $to);
+$total_purchases = round($purchases["purchased"] - $purchases["returned"], 2);
 
 
 $expense_sql = "
@@ -294,9 +261,20 @@ require_once "../includes/header.php";
                         <span>Completed Orders (after discount, tax not included)</span>
                     </div>
                     <span class="font-monospace fw-semibold text-success fs-6">
-                        + Rs. <?php echo number_format($total_sales, 2); ?>
+                        + Rs. <?php echo number_format($sales["sales_before_refunds"], 2); ?>
                     </span>
                 </div>
+                <?php if ($sales["refunds"] > 0) { ?>
+                <div class="pnl-row ps-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-arrow-counterclockwise text-muted"></i>
+                        <span>Refunds and write-offs made in this period</span>
+                    </div>
+                    <span class="font-monospace fw-semibold text-danger fs-6">
+                        &minus; Rs. <?php echo number_format($sales["refunds"], 2); ?>
+                    </span>
+                </div>
+                <?php } ?>
 
                 <!-- 2. Cost of Goods Sold (Purchases) -->
                 <div class="pnl-row bg-light border-top">
@@ -314,9 +292,20 @@ require_once "../includes/header.php";
                         <span>Raw Material Supplier Purchases</span>
                     </div>
                     <span class="font-monospace fw-semibold text-dark fs-6">
-                        &minus; Rs. <?php echo number_format($total_purchases, 2); ?>
+                        &minus; Rs. <?php echo number_format($purchases["purchased"], 2); ?>
                     </span>
                 </div>
+                <?php if ($purchases["returned"] > 0) { ?>
+                <div class="pnl-row ps-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-box-arrow-left text-muted"></i>
+                        <span>Goods returned to suppliers in this period</span>
+                    </div>
+                    <span class="font-monospace fw-semibold text-success fs-6">
+                        + Rs. <?php echo number_format($purchases["returned"], 2); ?>
+                    </span>
+                </div>
+                <?php } ?>
 
                 <!-- 3. Operating Overheads & Expenses -->
                 <div class="pnl-row bg-light border-top">

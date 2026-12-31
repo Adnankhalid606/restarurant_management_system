@@ -96,6 +96,30 @@ mysqli_query($conn, "CREATE TABLE IF NOT EXISTS purchase_returns (
 
 echo "Tables audit_log, purchase_payments and purchase_returns: ready\n";
 
+// The part of a refund or write-off that lowers sales (without its tax), so reports can count it on its own day
+$column = mysqli_query($conn, "SHOW COLUMNS FROM invoice_adjustments LIKE 'net_amount'");
+if (mysqli_num_rows($column) === 0) {
+    mysqli_query($conn, "ALTER TABLE invoice_adjustments ADD COLUMN net_amount decimal(10,2) NOT NULL DEFAULT 0.00 AFTER amount");
+    mysqli_query($conn, "UPDATE invoice_adjustments JOIN bills ON bills.id = invoice_adjustments.bill_id
+        SET invoice_adjustments.net_amount = ROUND(invoice_adjustments.amount
+            * IF(bills.total_amount > 0, 1 - bills.tax / bills.total_amount, 1), 2)
+        WHERE invoice_adjustments.type IN ('refund', 'void')");
+}
+echo "Column invoice_adjustments.net_amount: ready\n";
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS app_settings (
+    name varchar(50) NOT NULL,
+    value varchar(255) NOT NULL,
+    updated_at timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+    PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+// Start with the tax rate used on most invoices so far; an admin can change it under Tax Settings
+mysqli_query($conn, "INSERT IGNORE INTO app_settings (name, value)
+    SELECT 'tax_rate', COALESCE((SELECT tax_input FROM bills WHERE tax_type = 'percentage'
+        GROUP BY tax_input ORDER BY COUNT(*) DESC, tax_input LIMIT 1), 0)");
+$rate = mysqli_fetch_assoc(mysqli_query($conn, "SELECT value FROM app_settings WHERE name = 'tax_rate'"))['value'];
+echo "Tax rate for new invoices: $rate%\n";
+
 // The moment an order was completed; older orders take it from their stock deduction
 $column = mysqli_query($conn, "SHOW COLUMNS FROM orders LIKE 'completed_at'");
 if (mysqli_num_rows($column) === 0) {

@@ -143,8 +143,8 @@ if (!function_exists('applyOrderStatusChange')) {
                 if ($payment_count > 0 || $linked_bill['payment_status'] === 'paid') {
                     // Payments were taken and refunded: keep the invoice as history, closed at zero
                     if ((float) $linked_bill['total_amount'] > 0) {
-                        log_bill_adjustment($conn, (int) $linked_bill['id'], 'void', (float) $linked_bill['total_amount'], 'Order cancelled: ' . mb_substr($cancel_reason, 0, 230));
-                        reduce_bill_total($conn, $linked_bill, 0);
+                        $net_amount = reduce_bill_total($conn, $linked_bill, 0);
+                        log_bill_adjustment($conn, (int) $linked_bill['id'], 'void', (float) $linked_bill['total_amount'], 'Order cancelled: ' . mb_substr($cancel_reason, 0, 230), $net_amount);
                     }
                     sync_bill_payment_status($conn, (int) $linked_bill['id'], $order_id);
                 } else {

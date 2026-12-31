@@ -38,6 +38,7 @@ if (!$supplier) {
     exit;
 }
 
+$error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
@@ -50,30 +51,37 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $address = trim($_POST["address"] ?? "");
 
 
-    $sql = "UPDATE suppliers
+    if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
+        $error = "Supplier name must be between 2 and 100 characters.";
+        $supplier = ["name" => $name, "phone" => $phone, "address" => $address] + $supplier;
+    } else {
+        $sql = "UPDATE suppliers
 
-            SET name = ?,
-                phone = ?,
-                address = ?
+                SET name = ?,
+                    phone = ?,
+                    address = ?
 
-            WHERE id = ?";
+                WHERE id = ?";
 
-    $stmt = mysqli_prepare($conn, $sql);
+        $stmt = mysqli_prepare($conn, $sql);
 
-    mysqli_stmt_bind_param(
-        $stmt,
-        "sssi",
-        $name,
-        $phone,
-        $address,
-        $id
-    );
+        mysqli_stmt_bind_param(
+            $stmt,
+            "sssi",
+            $name,
+            $phone,
+            $address,
+            $id
+        );
 
-    mysqli_stmt_execute($stmt);
+        mysqli_begin_transaction($conn);
+        mysqli_stmt_execute($stmt);
+        log_activity($conn, "edited", "supplier", $id, $supplier["name"] === $name ? "$name: contact details" : "{$supplier["name"]} to $name");
+        mysqli_commit($conn);
 
-
-    header("Location: index.php");
-    exit;
+        header("Location: index.php");
+        exit;
+    }
 }
 
 $page_title = "Edit Supplier - " . $supplier["name"];
@@ -106,7 +114,11 @@ require_once "../includes/header.php";
             <i class="bi bi-journal-text text-primary"></i>
             <span>View Ledger</span>
         </a>
-        <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete supplier <?php echo htmlspecialchars(addslashes($supplier['name']), ENT_QUOTES, 'UTF-8'); ?>? Note: Suppliers referenced by purchase records cannot be deleted.');">
+        <?php if ($error !== "") { ?>
+    <div class="alert alert-danger py-2 px-3 mb-3" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES, "UTF-8"); ?></div>
+<?php } ?>
+
+<form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete supplier <?php echo htmlspecialchars(addslashes($supplier['name']), ENT_QUOTES, 'UTF-8'); ?>? Note: Suppliers referenced by purchase records cannot be deleted.');">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="id" value="<?php echo $supplier["id"]; ?>">
             <button type="submit" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1">
