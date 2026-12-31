@@ -47,6 +47,32 @@ require_once "../includes/header.php";
         </div>
     </div>
 
+    <!-- Dish Profit -->
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="pos-card h-100 report-card-hub">
+            <div class="pos-card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="report-icon-box bg-warning-subtle text-warning">
+                            <i class="bi bi-trophy"></i>
+                        </div>
+                        <span class="rb-pill">Menu Profit</span>
+                    </div>
+                    <h5 class="fw-bold rb-text-primary mb-2">Dish Profit Report</h5>
+                    <p class="text-muted small mb-4">
+                        Sales, ingredient cost and profit of every dish, and which menu prices leave the least margin today.
+                    </p>
+                </div>
+                <div>
+                    <a href="dish-profit.php" class="btn btn-outline-primary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1">
+                        <i class="bi bi-trophy"></i>
+                        <span>Open Dish Profit Report</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 2. Purchase Report -->
     <div class="col-12 col-md-6 col-xl-4">
         <div class="pos-card h-100 report-card-hub">

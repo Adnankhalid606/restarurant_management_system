@@ -61,3 +61,83 @@ function get_purchase_summary(mysqli $conn, string $from, string $to): array
     mysqli_stmt_execute($stmt);
     return array_map('floatval', mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)));
 }
+
+/**
+ * Sales, ingredient cost and profit per dish. The discount and refunds of an order are divided over its dishes
+ * by their price, so the dishes add up to the net sales and ingredient cost of the other reports.
+ *
+ * @return array<int, array> Best profit first
+ */
+function get_dish_profit(mysqli $conn, string $from, string $to): array
+{
+    $order_totals = "(SELECT order_id, SUM(subtotal) AS subtotal FROM order_items GROUP BY order_id)";
+    $stmt = mysqli_prepare($conn, "SELECT menu_items.name, menu_items.category, SUM(sold) AS sold, SUM(sales) AS sales,
+            SUM(cost) AS cost, SUM(uncosted) AS uncosted
+        FROM (
+            SELECT order_items.menu_item_id, order_items.quantity AS sold,
+                COALESCE(order_items.subtotal * COALESCE(bills.subtotal - bills.discount + COALESCE(reductions.net_amount, 0), orders.total_amount)
+                    / NULLIF(totals.subtotal, 0), 0) AS sales,
+                COALESCE(order_items.ingredient_cost, 0) AS cost,
+                IF(COALESCE(order_items.ingredient_cost, 0) = 0, order_items.quantity, 0) AS uncosted
+            FROM orders
+            JOIN order_items ON order_items.order_id = orders.id
+            JOIN $order_totals totals ON totals.order_id = orders.id
+            LEFT JOIN bills ON bills.order_id = orders.id
+            LEFT JOIN " . BILL_REDUCTIONS_SQL . " reductions ON reductions.bill_id = bills.id
+            WHERE orders.status = 'completed'
+            AND orders.completed_at >= ? AND orders.completed_at < DATE_ADD(?, INTERVAL 1 DAY)
+            UNION ALL
+            SELECT order_items.menu_item_id, 0, COALESCE(-order_items.subtotal * refunds.net_amount / NULLIF(totals.subtotal, 0), 0), 0, 0
+            FROM (SELECT bills.order_id, SUM(invoice_adjustments.net_amount) AS net_amount " . REDUCTIONS_IN_PERIOD_SQL . " GROUP BY bills.order_id) refunds
+            JOIN order_items ON order_items.order_id = refunds.order_id
+            JOIN $order_totals totals ON totals.order_id = refunds.order_id
+        ) dish_lines
+        JOIN menu_items ON menu_items.id = dish_lines.menu_item_id
+        GROUP BY menu_items.id
+        ORDER BY menu_items.id");
+    mysqli_stmt_bind_param($stmt, "ssss", $from, $to, $from, $to);
+    mysqli_stmt_execute($stmt);
+    $dishes = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+
+    $exact = $rounded = 0.0;
+    foreach ($dishes as &$dish) {
+        // Rounded on the running total, so the rows add up to the total shown below them
+        $exact += (float) $dish["sales"];
+        $dish["sales"] = round(round($exact, 2) - $rounded, 2);
+        $rounded = round($exact, 2);
+        $dish["cost"] = (float) $dish["cost"];
+        $dish["profit"] = round($dish["sales"] - $dish["cost"], 2);
+        $dish["margin"] = $dish["sales"] > 0 ? $dish["profit"] / $dish["sales"] * 100 : null;
+    }
+    unset($dish);
+    usort($dishes, fn(array $a, array $b): int => $b["profit"] <=> $a["profit"]);
+    return $dishes;
+}
+
+/**
+ * What one plate of every menu item costs with today's recipe and ingredient prices.
+ *
+ * @return array<int, array> Items whose cost is not known first, then the lowest margin first
+ */
+function get_plate_costs(mysqli $conn): array
+{
+    $items = mysqli_fetch_all(mysqli_query($conn, "SELECT menu_items.id, menu_items.name, menu_items.category, menu_items.price,
+            menu_items.is_available, recipes.id AS recipe_id,
+            COUNT(recipe_items.id) AS ingredients,
+            COALESCE(SUM(raw_materials.current_unit_cost <= 0), 0) AS without_cost,
+            ROUND(SUM(recipe_items.quantity * raw_materials.current_unit_cost), 2) AS cost
+        FROM menu_items
+        LEFT JOIN recipes ON recipes.menu_item_id = menu_items.id
+        LEFT JOIN recipe_items ON recipe_items.recipe_id = recipes.id
+        LEFT JOIN raw_materials ON raw_materials.id = recipe_items.raw_material_id
+        GROUP BY menu_items.id
+        ORDER BY menu_items.name"), MYSQLI_ASSOC);
+    foreach ($items as &$item) {
+        $known = (int) $item["ingredients"] > 0 && (int) $item["without_cost"] === 0;
+        $item["profit"] = $known ? round($item["price"] - $item["cost"], 2) : null;
+        $item["margin"] = $known && $item["price"] > 0 ? $item["profit"] / $item["price"] * 100 : null;
+    }
+    unset($item);
+    usort($items, fn(array $a, array $b): int => [$a["profit"] !== null, $a["margin"]] <=> [$b["profit"] !== null, $b["margin"]]);
+    return $items;
+}

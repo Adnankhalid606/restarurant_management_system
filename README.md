@@ -115,6 +115,7 @@ Administrators can view operational and financial reports including:
 - Expenses
 - Inventory
 - Profit & Loss
+- Dish profit (sales, ingredient cost and margin per dish)
 
 Customer and supplier ledgers provide additional visibility into outstanding balances and payments.
 

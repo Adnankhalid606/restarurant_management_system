@@ -260,6 +260,7 @@ if (!function_exists('applyOrderStatusChange')) {
                 mysqli_stmt_bind_param($stmt, 'idddiis', $raw_material_id, $required_qty, $unit_cost, $total_cost, $order_id, $acting_user_id, $completion_note);
                 mysqli_stmt_execute($stmt);
             }
+            save_dish_costs($conn, $order_id);
         }
 
         // Update order status

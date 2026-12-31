@@ -19,22 +19,40 @@ const LONG_SHIFT_HOURS = 18;
 /** All open shifts with their drawer name. With $lock none of them can be closed until the transaction ends. */
 function get_open_shifts(mysqli $conn, bool $lock = false): array
 {
-    // Always locked in the order of this index, so two requests never wait for each other
-    $shifts = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM cash_shifts FORCE INDEX (uq_cash_shifts_open)
-        WHERE open_slot = 1 ORDER BY payment_method_id" . ($lock ? " FOR UPDATE" : "")), MYSQLI_ASSOC);
+    $shifts = mysqli_fetch_all(mysqli_query($conn, "SELECT * FROM cash_shifts WHERE open_slot = 1 ORDER BY id"), MYSQLI_ASSOC);
+    if ($lock) {
+        // Always in the order of their id, so two requests never wait for each other
+        $shifts = array_filter(array_map(fn(array $shift): ?array => lock_open_shift($conn, (int) $shift["id"]), $shifts));
+    }
     foreach ($shifts as &$shift) {
         $shift["drawer"] = get_drawer_name($conn, (int) $shift["payment_method_id"]);
     }
+    unset($shift);
+    usort($shifts, fn(array $a, array $b): int => $a["payment_method_id"] <=> $b["payment_method_id"]);
     return $shifts;
 }
 
 /** The open shift of one drawer, or null. */
 function get_open_shift(mysqli $conn, int $method_id, bool $lock = false): ?array
 {
-    $stmt = mysqli_prepare($conn, "SELECT * FROM cash_shifts WHERE open_slot = 1 AND payment_method_id = ?" . ($lock ? " FOR UPDATE" : ""));
+    $stmt = mysqli_prepare($conn, "SELECT * FROM cash_shifts WHERE open_slot = 1 AND payment_method_id = ?");
     mysqli_stmt_bind_param($stmt, "i", $method_id);
     mysqli_stmt_execute($stmt);
-    return mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+    $shift = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: null;
+    return $shift && $lock ? lock_open_shift($conn, (int) $shift["id"]) : $shift;
+}
+
+/**
+ * Lock one shift until the transaction ends; null when it was closed in the meantime.
+ * Always by id: a lock on the open_slot index would block the closing of the shift and end in a deadlock.
+ */
+function lock_open_shift(mysqli $conn, int $shift_id): ?array
+{
+    $stmt = mysqli_prepare($conn, "SELECT * FROM cash_shifts WHERE id = ? FOR UPDATE");
+    mysqli_stmt_bind_param($stmt, "i", $shift_id);
+    mysqli_stmt_execute($stmt);
+    $shift = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    return $shift && $shift["open_slot"] !== null ? $shift : null;
 }
 
 function get_drawer_name(mysqli $conn, int $method_id): string

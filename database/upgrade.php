@@ -10,6 +10,7 @@ if (PHP_SAPI !== 'cli') {
 
 define('DB_USE_ADMIN', true); // table changes need more rights than the app's own database user
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/order-service.php';
 
 mysqli_query($conn, "CREATE TABLE IF NOT EXISTS login_attempts (
     id int(11) NOT NULL AUTO_INCREMENT,
@@ -203,6 +204,21 @@ mysqli_query($conn, "INSERT INTO purchase_payments (purchase_id, amount, payment
     WHERE payment_status = 'paid' AND total_amount > 0
     AND NOT EXISTS (SELECT 1 FROM purchase_payments WHERE purchase_id = purchases.id)");
 echo "Payments added for " . mysqli_affected_rows($conn) . " older purchases\n";
+
+// Ingredient cost per dish, so later recipe or price changes do not alter the profit of past sales
+$column = mysqli_query($conn, "SHOW COLUMNS FROM order_items LIKE 'ingredient_cost'");
+if (mysqli_num_rows($column) === 0) {
+    mysqli_query($conn, "ALTER TABLE order_items ADD COLUMN ingredient_cost decimal(12,2) DEFAULT NULL");
+}
+$orders = mysqli_fetch_all(mysqli_query($conn, "SELECT DISTINCT orders.id FROM orders
+    JOIN order_items ON order_items.order_id = orders.id
+    WHERE orders.status = 'completed' AND order_items.ingredient_cost IS NULL"), MYSQLI_ASSOC);
+mysqli_begin_transaction($conn);
+foreach ($orders as $order) {
+    save_dish_costs($conn, (int) $order['id']);
+}
+mysqli_commit($conn);
+echo "Dish costs added to " . count($orders) . " older orders\n";
 
 $indexes = [
     ['orders', 'idx_orders_status_created', 'status, created_at'],

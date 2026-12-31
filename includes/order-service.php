@@ -125,6 +125,59 @@ function insert_order_items(mysqli $conn, int $order_id, array $items, bool $add
     }
 }
 
+/**
+ * Divide the ingredient cost of a completed order over its dishes and keep it on the order lines.
+ * Each ingredient goes to the dishes whose recipe uses it. One that is in no recipe of the order any more
+ * (possible for older orders) is divided by sales value. The lines always add up to the cost of the order.
+ */
+function save_dish_costs(mysqli $conn, int $order_id): void
+{
+    $stmt = mysqli_prepare($conn, "SELECT order_items.id, order_items.subtotal, recipe_items.raw_material_id,
+            order_items.quantity * recipe_items.quantity AS used
+        FROM order_items
+        LEFT JOIN recipes ON recipes.menu_item_id = order_items.menu_item_id
+        LEFT JOIN recipe_items ON recipe_items.recipe_id = recipes.id
+        WHERE order_items.order_id = ?
+        ORDER BY order_items.id");
+    mysqli_stmt_bind_param($stmt, "i", $order_id);
+    mysqli_stmt_execute($stmt);
+    $sales = $used = [];
+    foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC) as $row) {
+        $sales[$row["id"]] = (float) $row["subtotal"];
+        if ($row["raw_material_id"] !== null) {
+            $used[$row["raw_material_id"]][$row["id"]] = ($used[$row["raw_material_id"]][$row["id"]] ?? 0) + (float) $row["used"];
+        }
+    }
+    if (array_sum($sales) <= 0) {
+        $sales = array_fill_keys(array_keys($sales), 1);
+    }
+
+    $stmt = mysqli_prepare($conn, "SELECT raw_material_id, SUM(total_cost) AS cost FROM inventory_transactions
+        WHERE type = 'consumption' AND reference_type = 'order' AND reference_id = ? GROUP BY raw_material_id");
+    mysqli_stmt_bind_param($stmt, "i", $order_id);
+    mysqli_stmt_execute($stmt);
+    $costs = array_fill_keys(array_keys($sales), 0.0);
+    foreach (mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC) as $material) {
+        $weights = $used[$material["raw_material_id"]] ?? $sales;
+        $cost = (float) $material["cost"];
+        $done = $weight_done = 0.0;
+        foreach ($weights as $item_id => $weight) {
+            // Rounded on the running total, so no paisa is lost
+            $weight_done += $weight;
+            $until = round($cost * $weight_done / array_sum($weights), 2);
+            $costs[$item_id] += $until - $done;
+            $done = $until;
+        }
+    }
+
+    $stmt = mysqli_prepare($conn, "UPDATE order_items SET ingredient_cost = ? WHERE id = ?");
+    foreach ($costs as $item_id => $cost) {
+        $cost = round($cost, 2);
+        mysqli_stmt_bind_param($stmt, "di", $cost, $item_id);
+        mysqli_stmt_execute($stmt);
+    }
+}
+
 /** Money kept for an invoice: payments minus refunds (refunds are stored as negative payments). */
 function get_bill_net_paid(mysqli $conn, int $bill_id): float
 {

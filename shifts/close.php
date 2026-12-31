@@ -18,10 +18,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 mysqli_begin_transaction($conn);
 $id = (int) ($_GET["id"] ?? 0);
-$stmt = mysqli_prepare($conn, "SELECT * FROM cash_shifts WHERE id = ? AND open_slot = 1 FOR UPDATE");
-mysqli_stmt_bind_param($stmt, "i", $id);
-mysqli_stmt_execute($stmt);
-$shift = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$shift = lock_open_shift($conn, $id);
 if (!$shift || ($_SESSION["role"] !== "admin" && (int) $shift["opened_by"] !== $user_id)) {
     mysqli_rollback($conn);
     $_SESSION["error"] = $shift ? "Only an admin or the person who opened this shift can close it." : "This cash shift is not open.";
