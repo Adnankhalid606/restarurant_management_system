@@ -542,8 +542,8 @@ h6,
   --bs-pagination-focus-box-shadow: 0 0 0 0.2rem rgba(var(--rb-accent-rgb), 0.25);
 }
 
-/* Readable utility colours, active for every look except the default Plain + Amber.
-   assets/js/appearance.js sets .rb-accented on <html>. */
+/* Readable utility colours for every look on screen. assets/js/appearance.js sets
+   .rb-accented on <html> and removes it while printing. */
 .rb-accented .text-primary {
   color: var(--rb-accent-text) !important;
 }

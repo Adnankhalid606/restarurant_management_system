@@ -107,14 +107,8 @@
     }
 
     /* ---------- apply ---------- */
-    // Plain + Amber is the original look: it uses the values in style.css untouched
     function applyAccent(mode) {
-        const original = state.ui === 'plain' && state.accent === 'amber';
-        root.classList.toggle('rb-accented', !original);
-        root.removeAttribute('style');
-        if (original) {
-            return;
-        }
+        root.classList.add('rb-accented');
         const dark = mode === 'dark';
         const base = isHex(state.accent) ? state.accent : ACCENTS[state.accent][dark ? 1 : 0];
         const target = dark ? '#ffffff' : '#000000';
