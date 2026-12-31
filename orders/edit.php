@@ -162,6 +162,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
 
+    // Check customer
+
+    if ($customer_id !== null) {
+        $cust_stmt = mysqli_prepare($conn, "SELECT id FROM customers WHERE id = ?");
+        mysqli_stmt_bind_param($cust_stmt, "i", $customer_id);
+        mysqli_stmt_execute($cust_stmt);
+
+        if (mysqli_num_rows(mysqli_stmt_get_result($cust_stmt)) === 0) {
+            $_SESSION["error"] = "Selected customer no longer exists. Please choose another customer.";
+            header("Location: edit.php?id=" . $id);
+            exit;
+        }
+    }
+
+
     // Validate order type
 
     $allowed_order_types = [

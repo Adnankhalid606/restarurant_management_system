@@ -50,13 +50,27 @@ if (mysqli_num_rows($result) > 0) {
     exit;
 }
 
-$sql = "DELETE FROM restaurant_tables WHERE id = ?";
+// Past orders keep a reference to their table, so a table with order history must be kept
+$history_stmt = mysqli_prepare($conn, "SELECT id FROM orders WHERE table_id = ? LIMIT 1");
+mysqli_stmt_bind_param($history_stmt, "i", $id);
+mysqli_stmt_execute($history_stmt);
 
-$stmt = mysqli_prepare($conn, $sql);
+if (mysqli_num_rows(mysqli_stmt_get_result($history_stmt)) > 0) {
+    $_SESSION["error"] = "Cannot delete table: This table is referenced in existing order history.";
+    header("Location: index.php");
+    exit;
+}
 
-mysqli_stmt_bind_param($stmt, "i", $id);
+try {
+    $sql = "DELETE FROM restaurant_tables WHERE id = ?";
+    $stmt = mysqli_prepare($conn, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    mysqli_stmt_execute($stmt);
 
-mysqli_stmt_execute($stmt);
+    $_SESSION["flash_success"] = "Table was successfully deleted.";
+} catch (mysqli_sql_exception $e) {
+    $_SESSION["error"] = "Cannot delete table: It is linked to existing records.";
+}
 
 header("Location: index.php");
 exit;

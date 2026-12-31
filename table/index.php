@@ -32,6 +32,22 @@ $active_menu = "table";
 require_once "../includes/header.php";
 ?>
 
+<?php if (!empty($_SESSION["error"])) { ?>
+    <div class="alert alert-danger d-flex align-items-center mb-4 shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill fs-5 me-2 flex-shrink-0"></i>
+        <div><?php echo htmlspecialchars($_SESSION["error"], ENT_QUOTES, 'UTF-8'); ?></div>
+    </div>
+    <?php unset($_SESSION["error"]); ?>
+<?php } ?>
+
+<?php if (!empty($_SESSION["flash_success"])) { ?>
+    <div class="alert alert-success d-flex align-items-center mb-4 shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill fs-5 me-2 flex-shrink-0"></i>
+        <div><?php echo htmlspecialchars($_SESSION["flash_success"], ENT_QUOTES, 'UTF-8'); ?></div>
+    </div>
+    <?php unset($_SESSION["flash_success"]); ?>
+<?php } ?>
+
 <!-- Page Header Bar -->
 <div class="page-header-bar">
     <div>

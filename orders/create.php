@@ -158,6 +158,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 
+    if ($error === "" && $customer_id !== null) {
+        $cust_stmt = mysqli_prepare($conn, "SELECT id FROM customers WHERE id = ?");
+        mysqli_stmt_bind_param($cust_stmt, "i", $customer_id);
+        mysqli_stmt_execute($cust_stmt);
+
+        if (mysqli_num_rows(mysqli_stmt_get_result($cust_stmt)) === 0) {
+            $error = "Selected customer no longer exists. Please choose another customer.";
+        }
+    }
+
 
 
     if ($error === "" && $order_type === "dine_in") {
