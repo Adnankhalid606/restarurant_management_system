@@ -65,11 +65,15 @@ while ($c = mysqli_fetch_assoc($result)) {
 }
 mysqli_stmt_close($d_stmt);
 
+$linked_reservations = get_linked_reservation_counts($conn, "customer_id");
+
 $page_title = "Customers Directory";
 $active_menu = "customers";
 
 require_once "../includes/header.php";
 ?>
+
+<?php require "../includes/flash-messages.php"; ?>
 
 <!-- Page Header Bar -->
 <div class="page-header-bar">
@@ -231,9 +235,10 @@ require_once "../includes/header.php";
                                     </a>
 
                                     <?php if (($_SESSION['role'] ?? '') === 'admin') { ?>
-                                        <form method="POST" action="delete.php" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete customer <?php echo htmlspecialchars(addslashes($c['name']), ENT_QUOTES, 'UTF-8'); ?>? Note: Customers with existing orders cannot be deleted.');">
+                                        <form method="POST" action="delete.php" class="d-inline m-0 p-0" data-confirm="<?php echo htmlspecialchars("Are you sure you want to delete customer " . $c['name'] . "? Note: Customers with existing orders cannot be deleted." . get_reservation_delete_warning($linked_reservations[$c['id']] ?? null), ENT_QUOTES, 'UTF-8'); ?>" data-confirm-title="Delete Customer" data-confirm-btn="Delete">
                                             <?php echo csrf_field(); ?>
                                             <input type="hidden" name="id" value="<?php echo $c["id"]; ?>">
+                                            <input type="hidden" name="confirmed_reservations" value="<?php echo $linked_reservations[$c["id"]]["total"] ?? 0; ?>">
                                             <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Customer">
                                                 <i class="bi bi-trash"></i>
                                             </button>

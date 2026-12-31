@@ -93,6 +93,8 @@ require_once "../includes/header.php";
 
 ?>
 
+<?php require "../includes/flash-messages.php"; ?>
+
 <!-- Page Header Bar -->
 <div class="page-header-bar">
     <div>

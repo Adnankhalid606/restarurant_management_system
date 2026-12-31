@@ -789,5 +789,44 @@ if (!function_exists('record_inventory_adjustment')) {
     }
 }
 
+if (!function_exists('get_linked_reservation_counts')) {
+    /**
+     * Count reservations that the database would cascade-delete with a dining table or customer.
+     *
+     * @param string $column 'table_id' or 'customer_id'
+     * @return array Map of table/customer id => ['total' => int, 'upcoming' => int]
+     */
+    function get_linked_reservation_counts(mysqli $conn, string $column): array
+    {
+        if (!in_array($column, ['table_id', 'customer_id'], true)) {
+            throw new InvalidArgumentException('Unsupported reservation link column.');
+        }
 
+        $res = mysqli_query($conn, "
+            SELECT $column AS linked_id,
+                   COUNT(*) AS total,
+                   SUM(status IN ('pending', 'confirmed') AND reservation_date >= CURDATE()) AS upcoming
+            FROM reservations
+            GROUP BY $column
+        ");
+        $counts = [];
+        while ($row = mysqli_fetch_assoc($res)) {
+            $counts[(int) $row['linked_id']] = ['total' => (int) $row['total'], 'upcoming' => (int) $row['upcoming']];
+        }
+        return $counts;
+    }
+}
 
+if (!function_exists('get_reservation_delete_warning')) {
+    /**
+     * Confirmation text describing the reservations that would be deleted ('' when there are none).
+     */
+    function get_reservation_delete_warning(?array $counts): string
+    {
+        if (empty($counts['total'])) {
+            return '';
+        }
+        return " WARNING: This will also permanently delete " . $counts['total'] . " linked reservation(s), including "
+            . $counts['upcoming'] . " upcoming.";
+    }
+}

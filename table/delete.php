@@ -61,6 +61,14 @@ if (mysqli_num_rows(mysqli_stmt_get_result($history_stmt)) > 0) {
     exit;
 }
 
+// Reservations are cascade-deleted, so the user must have confirmed the current number of them
+$linked_reservations = get_linked_reservation_counts($conn, "table_id")[$id]["total"] ?? 0;
+if ($linked_reservations !== (int) ($_POST["confirmed_reservations"] ?? 0)) {
+    $_SESSION["error"] = "Table was not deleted: It has $linked_reservations linked reservation(s) that would also be deleted. Please try again and confirm the warning.";
+    header("Location: index.php");
+    exit;
+}
+
 try {
     $sql = "DELETE FROM restaurant_tables WHERE id = ?";
     $stmt = mysqli_prepare($conn, $sql);

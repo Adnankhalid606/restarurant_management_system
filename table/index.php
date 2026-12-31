@@ -26,27 +26,15 @@ while ($row = mysqli_fetch_assoc($result)) {
     }
 }
 
+$linked_reservations = get_linked_reservation_counts($conn, "table_id");
+
 $page_title = "Restaurant Tables";
 $active_menu = "table";
 
 require_once "../includes/header.php";
 ?>
 
-<?php if (!empty($_SESSION["error"])) { ?>
-    <div class="alert alert-danger d-flex align-items-center mb-4 shadow-sm" role="alert">
-        <i class="bi bi-exclamation-triangle-fill fs-5 me-2 flex-shrink-0"></i>
-        <div><?php echo htmlspecialchars($_SESSION["error"], ENT_QUOTES, 'UTF-8'); ?></div>
-    </div>
-    <?php unset($_SESSION["error"]); ?>
-<?php } ?>
-
-<?php if (!empty($_SESSION["flash_success"])) { ?>
-    <div class="alert alert-success d-flex align-items-center mb-4 shadow-sm" role="alert">
-        <i class="bi bi-check-circle-fill fs-5 me-2 flex-shrink-0"></i>
-        <div><?php echo htmlspecialchars($_SESSION["flash_success"], ENT_QUOTES, 'UTF-8'); ?></div>
-    </div>
-    <?php unset($_SESSION["flash_success"]); ?>
-<?php } ?>
+<?php require "../includes/flash-messages.php"; ?>
 
 <!-- Page Header Bar -->
 <div class="page-header-bar">
@@ -217,9 +205,10 @@ require_once "../includes/header.php";
                                     <a href="edit.php?id=<?php echo $t['id']; ?>" class="btn btn-outline-secondary btn-sm" title="Edit Table">
                                         <i class="bi bi-pencil me-1"></i>Edit
                                     </a>
-                                    <form method="POST" action="delete.php" class="d-inline" data-confirm="Are you sure you want to delete Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?>?" data-confirm-title="Delete Dining Table" data-confirm-btn="Delete">
+                                    <form method="POST" action="delete.php" class="d-inline" data-confirm="<?php echo htmlspecialchars("Are you sure you want to delete Table " . $t['table_number'] . "?" . get_reservation_delete_warning($linked_reservations[$t['id']] ?? null), ENT_QUOTES, 'UTF-8'); ?>" data-confirm-title="Delete Dining Table" data-confirm-btn="Delete">
                                         <?php echo csrf_field(); ?>
                                         <input type="hidden" name="id" value="<?php echo $t['id']; ?>">
+                                        <input type="hidden" name="confirmed_reservations" value="<?php echo $linked_reservations[$t['id']]['total'] ?? 0; ?>">
                                         <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Table" aria-label="Delete Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?>">
                                             <i class="bi bi-trash"></i>
                                         </button>
@@ -285,9 +274,10 @@ require_once "../includes/header.php";
                                             <a href="edit.php?id=<?php echo $t['id']; ?>" class="btn btn-outline-secondary btn-sm" title="Edit Table">
                                                 <i class="bi bi-pencil"></i>
                                             </a>
-                                            <form method="POST" action="delete.php" class="d-inline" onsubmit="return confirm('Are you sure you want to delete Table <?php echo htmlspecialchars($t['table_number'], ENT_QUOTES, 'UTF-8'); ?>?');">
+                                            <form method="POST" action="delete.php" class="d-inline" data-confirm="<?php echo htmlspecialchars("Are you sure you want to delete Table " . $t['table_number'] . "?" . get_reservation_delete_warning($linked_reservations[$t['id']] ?? null), ENT_QUOTES, 'UTF-8'); ?>" data-confirm-title="Delete Dining Table" data-confirm-btn="Delete">
                                                 <?php echo csrf_field(); ?>
                                                 <input type="hidden" name="id" value="<?php echo $t['id']; ?>">
+                                                <input type="hidden" name="confirmed_reservations" value="<?php echo $linked_reservations[$t['id']]['total'] ?? 0; ?>">
                                                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Table">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
