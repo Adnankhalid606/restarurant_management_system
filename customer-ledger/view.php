@@ -8,7 +8,7 @@ requireRole(["admin"]);
 $customer_id = (int) ($_GET["id"] ?? 0);
 if ($customer_id <= 0) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
-    header("Location: index.php");
+    header("Location: ../customers/index.php");
     exit;
 }
 
@@ -32,7 +32,7 @@ $customer = mysqli_fetch_assoc($result);
 
 if (!$customer) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
-    header("Location: index.php");
+    header("Location: ../customers/index.php");
     exit;
 }
 

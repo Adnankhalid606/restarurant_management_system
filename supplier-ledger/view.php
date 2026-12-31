@@ -8,7 +8,7 @@ requireRole(["admin"]);
 $supplier_id = (int) ($_GET["id"] ?? 0);
 if ($supplier_id <= 0) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
-    header("Location: index.php");
+    header("Location: ../suppliers/index.php");
     exit;
 }
 
@@ -32,7 +32,7 @@ $supplier = mysqli_fetch_assoc($result);
 
 if (!$supplier) {
     $_SESSION["error"] = "Record not found or invalid identifier.";
-    header("Location: index.php");
+    header("Location: ../suppliers/index.php");
     exit;
 }
 
